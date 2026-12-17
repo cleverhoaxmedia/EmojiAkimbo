@@ -1,0 +1,2428 @@
+<!DOCTYPE html>
+<!--
+  EMOJI AKIMBO · v06.02.00
+  Version scheme AA.BB.CC: AA = new features · BB = tweaks to existing features · CC = bug fixes
+  (keep in step with the VERSION constant in the script below)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="version" content="06.02.00">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<!-- Add to Home Screen: opens full-screen like an app, with its own icon -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AKIMBO">
+<meta name="application-name" content="AKIMBO">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>EMOJI AKIMBO</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  canvas{display:block;width:100vw;height:100vh}
+  #touch{display:none}
+  .touch #touch{display:block}
+  .btn{position:fixed;display:flex;align-items:center;justify-content:center;
+    border:2px solid rgba(0,229,255,.6);background:rgba(0,229,255,.12);color:#fff;
+    font:bold 26px system-ui,sans-serif;border-radius:16px;touch-action:none}
+  .btn.on{background:rgba(255,61,245,.45);border-color:#ff3df5}
+
+  /* akimbo hands: real CSS 3D so the barrels point down range */
+  #hands{position:fixed;inset:0;pointer-events:none;overflow:hidden;display:none;transform-style:preserve-3d;
+    z-index:1;isolation:isolate}   /* own layer: some browsers (e.g. WebKit) otherwise float 3D content above later elements */
+  /* explicit layer order so every browser agrees: game < weapons < controls < shop < menu */
+  #touch,#wpn,#wpnHint,#wpnLvl{z-index:10}
+  .btn,#joy,#heat,#heatLbl{z-index:10}
+  #shop{z-index:20} #menu{z-index:30} #panel{z-index:31}
+  .playing #hands{display:block}
+  .hand{position:absolute;left:0;top:0;transform-origin:0 0;transform-style:preserve-3d;line-height:1;will-change:transform;
+    font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+  .hand .gun{position:relative}
+  .hand .gun svg{display:block}
+  .hand .fx,.hand .steam{position:absolute;opacity:0;font-size:.55em;transform:translate(-50%,-50%)}
+  .hand .fx{transform:translate(-50%,-50%) translateZ(-2px)}   /* flash sits behind the weapon */
+  .hand .steam{font-size:.35em}
+  /* joystick */
+  #joy{position:fixed;left:calc(28px + env(safe-area-inset-left));bottom:calc(28px + env(safe-area-inset-bottom));
+    width:140px;height:140px;border-radius:50%;border:2px solid rgba(0,229,255,.6);
+    background:radial-gradient(circle,rgba(0,229,255,.18),rgba(0,229,255,.05));touch-action:none}
+  #joy::before{content:'';position:absolute;inset:30%;border-radius:50%;border:1px dashed rgba(0,229,255,.35)}
+  #knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#7ff6ff,#0097b2);box-shadow:0 0 18px rgba(0,229,255,.7);
+    display:flex;align-items:center;justify-content:center;font-size:26px}
+  #joy.on{border-color:#ff3df5}
+
+  /* fire buttons */
+  .fire{right:calc(28px + env(safe-area-inset-right));width:136px;height:64px;
+    flex-direction:column;line-height:1.05;font-size:26px;
+    border-color:rgba(255,80,80,.8);background:rgba(255,60,60,.2)}
+  .fire small{font:bold 12px system-ui,sans-serif;letter-spacing:2px;opacity:.85}
+  #auto{bottom:calc(28px + 68px + env(safe-area-inset-bottom));border-radius:20px 20px 6px 6px}
+  #tap {bottom:calc(28px + env(safe-area-inset-bottom));border-radius:6px 6px 20px 20px}
+  /* a Pop equipped: AUTO + TAP become one big POP! button */
+  #popBtn{display:none;right:calc(28px + env(safe-area-inset-right));bottom:calc(28px + env(safe-area-inset-bottom));
+    width:136px;height:132px;border-radius:20px;flex-direction:column;gap:2px;
+    --pc:255,61,245;border-color:rgb(var(--pc));background:radial-gradient(circle at 50% 40%,rgba(var(--pc),.45),rgba(var(--pc),.12));
+    box-shadow:0 0 18px rgba(var(--pc),.6);animation:popGlow .7s ease-in-out infinite alternate}
+  #popBtn span{font-size:50px;line-height:1}
+  #popBtn small{font:900 20px "Courier New",monospace;letter-spacing:2px}
+  #popBtn.on{background:rgba(var(--pc),.7);transform:scale(.96)}
+  @keyframes popGlow{to{box-shadow:0 0 30px rgba(var(--pc),1)}}
+  .popmode #auto,.popmode #tap{display:none}
+  .popmode #popBtn{display:flex}
+
+  /* heat */
+  #heat{position:fixed;right:calc(28px + env(safe-area-inset-right));bottom:calc(28px + 136px + 12px + env(safe-area-inset-bottom));
+    width:110px;height:12px;border:2px solid rgba(255,255,255,.5);border-radius:8px;overflow:hidden;background:rgba(0,0,0,.5)}
+  #heatFill{height:100%;width:0;background:linear-gradient(90deg,#ffe14d,#ff7a00,#ff2b2b)}
+  #heatLbl{position:fixed;right:calc(28px + 118px + env(safe-area-inset-right));bottom:calc(28px + 136px + 9px + env(safe-area-inset-bottom));
+    width:20px;text-align:center;font-size:17px;line-height:20px}   /* 🌡️ icon to the left of the meter */
+  .hot .fire{opacity:.35;filter:grayscale(1)}
+  .hot #heatLbl{animation:blink .25s steps(2) infinite}
+  .special #heat,.special #heatLbl{opacity:.3}
+  .dead #touch,.dead #wpn,.dead #wpnHint{opacity:.15;transition:opacity .6s}
+  .shopping #touch,.shopping #wpn,.shopping #wpnHint{opacity:0;pointer-events:none}
+  @keyframes blink{50%{opacity:.2}}
+
+  /* weapon swap / grab button (top-right) */
+  #wpn{position:fixed;bottom:calc(28px + 136px + 34px + env(safe-area-inset-bottom));right:calc(28px + env(safe-area-inset-right));
+    width:136px;height:56px;border-radius:16px;border:2px solid rgba(255,225,77,.7);background:rgba(255,225,77,.12);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;touch-action:none;cursor:pointer}
+  #wpnRing{position:absolute;inset:-6px;border-radius:21px;padding:4px;pointer-events:none;
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  #wpnTop{display:flex;align-items:center;gap:3px}
+  #wpnIcon{font-size:28px;line-height:1;display:flex}
+  #wpnIcon svg{width:34px;height:auto}
+  #wpnCount{font:bold 13px system-ui,sans-serif;white-space:nowrap}
+  #wpnAmmo{font:bold 12px system-ui,sans-serif;margin-top:2px;white-space:nowrap}
+  #wpnLvl{position:fixed;bottom:calc(28px + 136px + 34px + 64px + env(safe-area-inset-bottom));right:calc(28px + env(safe-area-inset-right));
+    width:136px;text-align:center;font:bold 12px system-ui,sans-serif;color:#ffe14d;white-space:nowrap;line-height:1;
+    text-shadow:0 1px 3px #000;pointer-events:none}
+  .dead #wpnLvl{opacity:.15} .shopping #wpnLvl{opacity:0}
+  #wpn.on{background:rgba(255,61,245,.35);border-color:#ff3df5}
+  #wpn.near{animation:pulse .6s ease-in-out infinite alternate}
+  #wpn.locked{border-color:#7ff6ff}
+  #wpn.swapnow{border-color:#7ff6ff;animation:swapPulse .35s ease-in-out infinite alternate}   /* overheated: swap! */
+  @keyframes swapPulse{from{box-shadow:0 0 0 rgba(127,246,255,0)}to{box-shadow:0 0 24px rgba(127,246,255,1);background:rgba(127,246,255,.3)}}
+  @keyframes pulse{from{box-shadow:0 0 0 rgba(255,225,77,0)}to{box-shadow:0 0 22px rgba(255,225,77,.95)}}
+  #wpnHint{position:fixed;bottom:calc(28px + 136px + 34px + 82px + env(safe-area-inset-bottom));right:calc(28px + env(safe-area-inset-right));
+    width:136px;text-align:center;font:bold 11px system-ui,sans-serif;color:#ffe14d;display:none;text-shadow:0 1px 3px #000}
+  #wpn.near + #wpnHint{display:block}
+
+  /* title menu + Rules / Monsterpedia panels */
+  #menu{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    padding:24px;box-sizing:border-box;background:radial-gradient(circle at 50% 45%,rgba(20,0,35,.55),rgba(0,0,0,.85));
+    color:#fff;font-family:system-ui,sans-serif;text-align:center}
+  .menu #menu{display:flex}
+  #pauseMenu{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    background:rgba(5,0,15,.78);color:#fff;font-family:system-ui,sans-serif;text-align:center;z-index:40}
+  .paused #pauseMenu{display:flex}
+  .mTitle{white-space:nowrap;font:900 min(7.4vw,46px) "Courier New",monospace;color:#ff3df5;text-shadow:0 0 18px #ff3df5,3px 3px 0 #000;line-height:1.15}
+  .mSub{font-size:13px;opacity:.8;margin-bottom:10px}
+  .mBtn{border:2px solid rgba(0,229,255,.7);background:rgba(0,229,255,.12);border-radius:16px;padding:13px 16px;
+    font:900 15px "Courier New",monospace;letter-spacing:1px;color:#fff;text-align:center;cursor:pointer;touch-action:none}
+  .mBtn.big{width:min(78vw,340px);font-size:24px;padding:16px;border-color:#ff3df5;background:rgba(255,61,245,.3);
+    box-shadow:0 0 22px rgba(255,61,245,.55)}
+  .mBtn.small{padding:8px 12px;font-size:13px}
+  .mBtn.rush{font-size:19px;padding:12px;border-color:#ffd34d;background:rgba(255,211,77,.18);box-shadow:0 0 18px rgba(255,211,77,.45)}
+  .mBtn.press{transform:scale(.96);background:rgba(255,61,245,.45)}
+  .mRow{display:flex;gap:10px;width:min(78vw,340px)}
+  .mRow .mBtn{flex:1;padding:11px 4px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px}
+  .mRow .mBtn span{font-size:26px;line-height:1}
+  /* 🖱️⌨️ mouse & keyboard: no joystick/buttons, heat + weapon box bottom-right, key legend bottom-left */
+  .kbm #touch{display:block} .kbm #joy,.kbm #touch .btn{display:none}
+  .kbm #heat{bottom:28px} .kbm #heatLbl{bottom:25px}
+  .kbm #wpn{bottom:58px;cursor:default} .kbm #wpnLvl{bottom:124px} .kbm #wpnHint{bottom:142px}
+  #keysHelp{display:none;position:fixed;left:24px;bottom:24px;z-index:10;pointer-events:none;
+    font:bold 12px system-ui,sans-serif;color:rgba(255,255,255,.75);line-height:1.7;text-shadow:0 1px 3px #000}
+  #keysHelp b{display:inline-block;min-width:16px;padding:0 5px;margin-right:4px;border:1px solid rgba(255,255,255,.45);
+    border-radius:5px;background:rgba(0,0,0,.45);color:#fff;text-align:center;font:bold 11px "Courier New",monospace}
+  .kbm.playing #keysHelp{display:block}
+  .titlestate #touch,.titlestate #wpn,.titlestate #wpnHint,.titlestate #wpnLvl{visibility:hidden}   /* stays in layout so VH is measured correctly */
+  .intro #touch,.intro #wpn,.intro #wpnHint,.intro #wpnLvl,.intro #hands{visibility:hidden}     /* ⚠️ BOSS INCOMING card */
+  .mBest{font:bold 14px "Courier New",monospace;color:#ffe14d;min-height:18px}
+  .mVer{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));left:0;right:0;font:bold 11px "Courier New",monospace;opacity:.45;letter-spacing:1px}
+  #panel{position:fixed;inset:0;display:none;flex-direction:column;background:rgba(8,0,18,.97);color:#fff;
+    font-family:system-ui,sans-serif;padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));box-sizing:border-box}
+  .panel #panel{display:flex}
+  .pHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  #pTitle{font:900 24px "Courier New",monospace;color:#ff3df5;text-shadow:0 0 10px #ff3df5}
+  .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+  .sec{margin:12px 0 4px;font:900 15px "Courier New",monospace;color:#7ff6ff;letter-spacing:1px}
+  .row{display:flex;gap:10px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.08);font-size:13px;line-height:1.35}
+  .row .ri{font-size:22px;width:34px;text-align:center;flex:none} .row .ri svg{width:34px;height:auto}
+  .row b{color:#ffe14d}
+  .mon{border:2px solid rgba(0,229,255,.45);border-radius:16px;padding:10px 12px;margin:10px 0;background:rgba(0,229,255,.06)}
+  .mon.boss{border-color:rgba(255,80,80,.7);background:rgba(255,60,60,.08)}
+  .monTop{display:flex;align-items:center;gap:12px}
+  .monE{font-size:48px;line-height:1}
+  .monN{font:900 18px "Courier New",monospace} .monN small{display:block;font:12px system-ui,sans-serif;opacity:.7;letter-spacing:0}
+  .stats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
+  .stats span{font:bold 11px system-ui,sans-serif;background:rgba(255,255,255,.08);border-radius:8px;padding:3px 7px}
+  .mon p{margin:4px 0;font-size:13px;line-height:1.4}
+  .mon p b{color:#ffe14d}
+  .mon .traits{margin-top:8px;font:bold 13px system-ui,sans-serif;color:#7ff6ff}
+  .mon .sigL{margin-top:8px;font:900 14px "Courier New",monospace;color:#ffe14d;letter-spacing:1px}
+  .mon .lossL{opacity:.6}
+  .monN small i{opacity:1}
+
+  /* shop (between waves) */
+  #shop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 40%,rgba(60,20,90,.92),rgba(5,0,15,.96));color:#fff;
+    font-family:system-ui,sans-serif;touch-action:none;
+    transform:translateX(105%);visibility:hidden;pointer-events:none;
+    transition:transform .35s ease-in,visibility 0s .35s}
+  .shopping #shop{transform:none;visibility:visible;pointer-events:auto;
+    transition:transform .55s cubic-bezier(.2,1.25,.35,1),visibility 0s}
+  #shop::before{content:'';position:absolute;inset:0 auto 0 -40px;width:40px;   /* neon leading edge */
+    background:linear-gradient(90deg,transparent,#ff3df5);box-shadow:0 0 30px #ff3df5}
+  .shopping .card,.shopping .shopHead,.shopping #shopGo{animation:cardIn .35s backwards cubic-bezier(.2,1.4,.4,1);
+    animation-delay:calc(var(--i,0)*45ms + .3s)}
+  @keyframes cardIn{from{opacity:0;transform:translateY(18px) scale(.85)}}
+  #shopTime{height:6px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden;margin:2px 0 6px}
+  #shopTimeFill{height:100%;width:100%;background:linear-gradient(90deg,#ff3df5,#7ff6ff)}
+  #shopTimeTxt{font:bold 13px "Courier New",monospace;color:#7ff6ff}
+  #shop.hurry #shopTimeTxt{color:#ff2b2b;animation:blink .5s steps(2) infinite}
+  #shop.hurry #shopTimeFill{background:#ff2b2b}
+  .shopBox{width:min(94vw,560px);padding:14px 12px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}
+  .shopHead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+  .shopTitle{font:900 28px "Courier New",monospace;color:#ff3df5;text-shadow:0 0 12px #ff3df5}
+  #shopCoins{font:900 26px "Courier New",monospace;color:#ffe14d}
+  #shopSub{font-size:12px;opacity:.8;margin-bottom:6px}
+  #shopHP{display:flex;align-items:center;gap:8px;margin:4px 0 2px;font:bold 15px "Courier New",monospace}
+  #shopHPBar{flex:1;height:10px;border-radius:6px;background:#300;overflow:hidden;position:relative}
+  #shopHPFill{height:100%;background:#ff3b5c;width:100%}
+  #shopHPOver{position:absolute;top:0;bottom:0;left:0;background:#ff6bff;width:0}
+  #shopKit{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:8px 0 0;font:bold 12px system-ui,sans-serif}
+  #shopKit .lbl{opacity:.7;margin-right:2px} #shopKit span.k{background:rgba(255,255,255,.08);border-radius:8px;padding:3px 7px;white-space:nowrap}
+  #shopKit .pp{color:#ffe14d;letter-spacing:1px}
+  #shopSlot{font-size:13px;margin:6px 0 10px;padding:7px 10px;border:1px dashed rgba(127,246,255,.5);border-radius:10px}
+  #shopGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media (orientation:landscape){ #shopGrid{grid-template-columns:repeat(4,1fr)} .shopBox{width:min(96vw,900px)} }
+  .card{position:relative;border:2px solid rgba(0,229,255,.55);background:rgba(0,229,255,.08);border-radius:16px;padding:12px 6px;
+    text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:138px;justify-content:center}
+  .card .tag{position:absolute;top:6px;left:8px;font:bold 9px system-ui,sans-serif;letter-spacing:1px;opacity:.6}
+  .card .ic{font-size:44px;line-height:1.1;min-height:50px;display:flex;align-items:center}
+  .card .ic svg{width:78px;height:auto}
+  .card .nm{font:bold 13px system-ui,sans-serif;letter-spacing:.5px}
+  .card .ds{font-size:11px;opacity:.8;line-height:1.2}
+  .card .pips{letter-spacing:3px;color:#ffe14d;font-size:13px}
+  .card .pr{font:bold 16px "Courier New",monospace;color:#ffe14d;margin-top:2px}
+  .card.gearc{border-color:rgba(157,255,61,.75);background:linear-gradient(160deg,rgba(157,255,61,.16),rgba(0,229,255,.08))}
+  .card.upgc{border-color:rgba(255,225,77,.8);background:linear-gradient(160deg,rgba(255,225,77,.18),rgba(255,61,245,.12))}
+  .card.sold{opacity:.3;filter:grayscale(1)}
+  .card.blocked{opacity:.28;filter:grayscale(1)}
+  .card.blocked::after{content:'🔒 SLOT FULL';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font:900 15px "Courier New",monospace;color:#fff;text-shadow:0 0 6px #000;background:rgba(0,0,0,.25);border-radius:14px}
+  .card.sold::after{content:'SOLD';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font:900 30px "Courier New",monospace;color:#fff;transform:rotate(-14deg);text-shadow:0 0 8px #000}
+  .card.pop{border-color:rgba(255,61,245,.6);background:rgba(255,61,245,.08)}
+  .card.heal{border-color:rgba(255,90,120,.7);background:rgba(255,90,120,.1)}
+  .card.poor{opacity:.35}
+  .card.flash{background:rgba(255,225,77,.4)}
+  #shopMsg{min-height:18px;text-align:center;font-size:13px;margin:8px 0 2px;color:#7ff6ff}
+  #shopGo{display:block;width:100%;margin-top:6px;padding:14px;border-radius:16px;border:2px solid #ff3df5;
+    background:rgba(255,61,245,.3);color:#fff;font:900 20px "Courier New",monospace;letter-spacing:1px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hands">
+  <div class="hand" id="handL"><div class="fx">💥</div><div class="gun"></div><div class="steam">♨️</div></div>
+  <div class="hand" id="handR"><div class="fx">💥</div><div class="gun"></div><div class="steam">♨️</div></div>
+</div>
+<div id="touch">
+  <div id="joy"><div id="knob">🕹️</div></div>
+  <div id="heatLbl">🌡️</div>
+  <div id="heat"><div id="heatFill"></div></div>
+  <div class="btn fire" id="auto" data-k="Shift">🔥<small>AUTO</small></div>
+  <div class="btn fire" id="tap"  data-k="Tap">💥<small>TAP</small></div>
+  <div class="btn" id="popBtn" data-k="Tap"><span id="popIcon">💖</span><small>POP!</small></div>
+</div>
+<div id="wpn"><div id="wpnRing"></div><div id="wpnTop"><span id="wpnIcon">🔫</span><small id="wpnCount">∞</small></div><small id="wpnAmmo"></small></div>
+<div id="wpnHint">HOLD to grab</div>
+<div id="wpnLvl"></div>
+<div id="keysHelp">
+  <div><b>W</b><b>A</b><b>S</b><b>D</b> move</div>
+  <div><b>ENTER</b> fire</div>
+  <div><b>SHIFT</b> hold: auto fire</div>
+  <div><b>Q</b> swap weapon</div>
+  <div><b>E</b> grab weapon</div>
+  <div><b>ESC</b> pause</div>
+</div>
+<div id="menu">
+  <div class="mTitle"><span style="display:inline-block;transform:scaleX(-1)">🔫</span> EMOJI AKIMBO 🔫</div>
+  <div class="mSub">dual-wield · survive the waves · spend your coins</div>
+  <div class="mBtn big" id="mPlay">▶ PLAY</div>
+  <div class="mBtn big rush" id="mRush">👑 BOSS RUSH</div>
+  <div class="mRow"><div class="mBtn" id="mRules"><span>📜</span>RULES</div><div class="mBtn" id="mPedia"><span>📖</span>MONSTERPEDIA</div></div>
+  <div class="mBest" id="mBest"></div>
+  <div class="mVer" id="mVer"></div>
+</div>
+<div id="pauseMenu">
+  <div class="mTitle">⏸ PAUSED</div>
+  <div class="mBtn big" id="pResume">▶ RESUME</div>
+  <div class="mBtn" id="pQuit" style="width:min(78vw,340px)">🏠 QUIT TO MENU</div>
+  <div class="mSub">quitting ends this run</div>
+</div>
+<div id="panel">
+  <div class="pHead"><div id="pTitle"></div><div class="mBtn small" id="pClose">✕ BACK</div></div>
+  <div id="pBody" class="scroll"></div>
+</div>
+<div id="shop">
+  <div class="shopBox">
+    <div class="shopHead"><div class="shopTitle">🛒 SHOP</div><div id="shopCoins">🪙 0</div></div>
+    <div id="shopSub">3 random items + 1 random upgrade · new stock every wave · <span id="shopTimeTxt">⏱ 30s</span></div>
+    <div id="shopTime"><div id="shopTimeFill"></div></div>
+    <div id="shopHP" style="--i:1"><span id="shopHPTxt">❤️ 100</span><div id="shopHPBar"><div id="shopHPFill"></div><div id="shopHPOver"></div></div></div>
+    <div id="shopKit"></div>
+    <div id="shopSlot"></div>
+    <div id="shopGrid"></div>
+    <div id="shopMsg"></div>
+    <div id="shopGo" style="--i:11">▶ START WAVE</div>
+  </div>
+</div>
+<script>
+const c = document.getElementById('c'), g = c.getContext('2d');
+const $ = id => document.getElementById(id);
+// VERSION  AA.BB.CC — AA = new features · BB = tweaks to existing features · CC = bug fixes
+const VERSION = '06.02.00';   // also update the header comment and <meta name="version"> at the top
+const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+// Layout: VH = top edge of the on-screen controls (the usable view ends there),
+// CY = crosshair height (centred between the top of the screen and VH in portrait),
+// S  = size unit for the held gun / HUD so it scales sensibly in either orientation.
+let W, H, HZ, F, VH, CY, S;
+function resize(){
+  W = c.width = innerWidth; H = c.height = innerHeight;
+  let top = H;
+  if (document.body.classList.contains('touch'))
+    for (const id of ['joy', 'auto', 'heatLbl', 'wpn']){ const r = $(id).getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); }
+  VH = top;
+  const portrait = H > W && VH < H;
+  if (portrait){
+    const mid = VH/2;                  // centre of the playable area
+    S  = Math.min(VH, W*1.2);
+    F  = Math.min(VH*0.9, W*0.85);     // wider field of view so side enemies stay on screen
+    HZ = mid - VH*0.08;
+    CY = HZ + VH*0.045;                // crosshair sits just under the horizon
+  } else {
+    CY = H*0.5; S = H; F = H*0.9; HZ = H*0.45;
+  }
+}
+addEventListener('resize', resize);
+
+// =====================================================================
+// tuning
+// =====================================================================
+const ARENA = 8, CAMH = 1.6, MOVE_SPEED = 7;
+// heat: pistol, rifle, sniper and spread gun each have their OWN gauge — overheat one, swap to the other
+const HEAT_AUTO = 0.10, HEAT_TAP = 0.09, HEAT_RIFLE = 0.03;
+const COOL_DELAY = 0.35, COOL_RATE = 0.22, COOL_RATE_LOCKED = 0.45;
+// grenades
+const GRAV = 18, NADE_VZ = 12, NADE_VY = 7, NADE_Y0 = 1.6;   // thrown from head height, so it always clears the cover you are crouched behind (walls are 1.4)
+const BLAST_R = 3.2, BLAST_DMG = 5, BLAST_SELF = 40;
+// new weapons
+const PULSE_R = 5, PULSE_DMG = 3, PULSE_PUSH = 9;   // energy pulse: everything within 5 steps
+const SNIPER_DMG = 8, SNIPER_PIERCE = 3;
+const SPREAD_DMG = 1, SPREAD_STEP = 0.08, SPREAD_CD = 0.22;   // shotgun: 5 full-damage pellets, tight fan; a bit slower than the pistol, same heat per blast             // sniper: one shot fills the heat bar
+const SHIELD_TIME = 10, SHIELD_DIST = 1.6, SHIELD_HALF = 1.6, SHIELD_TAKE = 0.3; // you take 30% through the shield
+// pops
+const POP_TIME = 8, OVERHEAL_AMT = 50, OVERHEAL_MAX = 150, OVERHEAL_DECAY = 2;
+// cover walls
+const WALL_H = 1.4, WALL_BLAST_DMG = 4, GHOST_WALL_DPS = 12, MORTAR_WALL_DMG = 3.5;
+// cover is built from bricks: 2 rows. Shots fly at chest height and hit the TOP row —
+// knock a top brick out and you (and they) can shoot through the gap.
+const WALL_ROWS = 2, BRICK_HP = 3;
+const EMERGE_AT = 14;                      // distance checked for cover when backtracking (close enough to run to)
+// 👹 mortar: lobbed over cover, slow and turns slowly → dodge by moving
+const MORTAR_VZ = 5.2, MORTAR_G = 3.4, MORTAR_TURN = 1.4, MORTAR_R = 2.4, MORTAR_DMG = 18;   // slower flight = more time to dodge
+const MORTAR_HIDE = [3.5, 5.5];            // 👹 waits this long behind cover between shots
+const MORTAR_LINGER = 2.0;
+const MORTAR_RANGE = 22;                   // 👹 won't lob from further than this — and leaves cover to close in if you back off                 // 👹 stays out in the open this long after firing before ducking back
+const mortarCap = () => 1 + Math.floor(wave/3);   // max mortars in the air at once (1 on waves 1–2, 2 on 3–5…)
+// economy
+const COMBO_WINDOW = 2.5, COMBO_MAX = 5;   // kills within 2.5s of each other chain; up to ×5 coins
+const WAVE_BONUS = 20;                     // coins × wave number for clearing a wave
+const SHOP_DELAY = 3.2;                    // "wave clear" + "SHOP INCOMING!" before the shop slides in
+const HEAL_PRICE = 60;
+const HEART_HP = 10;                       // ❤️ pickups on the ground (the shop's Full Health still refills completely)
+const SHOP_TIME = 30;
+// weapon upgrades (permanent for the run, per weapon type)
+const UPG_MAX = 3;
+const UPG_CD  = 0.15;    // Faster Cooldown: −15% time between shots AND −15% heat per shot, per level
+const UPG_PWR = 0.25;    // More Power: +25% damage per level
+const UPG_BASE = { pistol: 50, rifle: 60, spread: 60, grenade: 70, pulse: 70, sniper: 80 };   // price = base × next level
+const UPG_WEAPONS = Object.keys(UPG_BASE);                      // shop closes itself (and starts the wave) after this long
+// drops
+const WEAPON_DROP = { '👹': 0.30, default: 0.10 };
+const HOLD_MS = 450;
+const PLAYER_HIT_W = 0.2;                 // half-width of your body for incoming shots (+ half the shot's size)                       // hold the weapon button this long to grab
+const DROP_LIFE = 10;                      // seconds a weapon stays on the ground
+const RETRY_DELAY = 1.6;                   // death screen ignores input this long
+
+// spacing: every enemy gets its own approach lane (converging on you only up close),
+// and enemies that crowd each other push apart sideways — no more conga lines
+const LANE_SPREAD = 3.5, SEP_X = 1.8, SEP_Z = 2.5, SEP_PUSH = 3;
+const HP_PER_WAVE = 0.25;                  // enemy health +25% of base per wave (wave 5 = 2×, wave 9 = 3×)
+const enemyHP = base => Math.max(1, Math.round(base*(1 + (wave - 1)*HP_PER_WAVE)*2)/2);
+// bosses: every 5th wave, one big enemy
+const BOSS_EVERY = 5;
+const RUSH_REWARD = 100, RUSH_START_COINS = 150;   // Boss Rush starts with coins + 1 random pistol upgrade + a shop   // 👑 Boss Rush: flat coins per boss defeated (replaces boss coins, combos and wave bonus)
+const RUSH_LOOP_SPD = 0.10; // endless Boss Rush: each loop, boss attacks move 10% faster (HP keeps scaling by wave)
+const MEGA = 'MEGA👑', MEGA_COST = 6;   // finishing a loop turns 6 👑 into 1 MEGA👑
+const rushLoop = () => Math.max(0, Math.floor((wave/BOSS_EVERY - 1)/BOSS_LIST.length));   // 0 = first loop
+const atkMul = () => mode === 'rush' ? 1 + RUSH_LOOP_SPD*rushLoop() : 1;
+const megasOf = n => Math.floor(n/BOSS_LIST.length), crownsOf = n => n - MEGA_COST*megasOf(n);
+const crownTxt = n => (megasOf(n) ? MEGA + '×' + megasOf(n) + '  ' : '') + '👑×' + crownsOf(n);
+const BOSS = { hp: 40, spd: 1.8, coin: 200, size: 4.2, hitR: 1.8, keep: 13,   // tries to stay ~13 steps away
+  volleyDmg: 10, volleyEvery: 2.6, volleyN: 5,                                 // 5-shot fan, blocked by cover
+  stompR: 4.2, stompDmg: 22, stompEvery: 2.5,                                  // ground slam if you get close
+  contactDmg: 30 };                                                            // walking into it hurts (it doesn't die)
+// every boss shares the base pattern (keeps its distance, sways, slams if you're close, walks through cover)
+// plus one signature power:
+const BOSS_LIST = [   // easiest → hardest; each guards its own domain (THEMES[i])
+  { e:'🐲', name:'DRAKE',              power:'fireball', sig:'MEGA FIREBALL',      quip:'Who dares meddle in the affairs of dragons?',           loss:'You win....for now...' },
+  { e:'👺', name:'ONI',                power:'charge',   sig:'BURNING SWEEP',      quip:'You will be banished to the land of wind and ghosts!',  loss:"I'll see you in heck!" },
+  { e:'🧚‍♀️', name:'FAIRY FOE',          power:'fairy',    sig:'FAE FORCES!',        quip:"Hee Hee Hee! You'll never catch me!",                   loss:"You're fun to play with!" },
+  { e:'👽', name:'OVERLORD',           power:'summon',   sig:'ATTACK FORMATION!',  quip:'We do not come in peace!',                              loss:'Curse you, Human!' },
+  { e:'🐙', name:'KRAKEN',             power:'split',    sig:'WE ARE MULTITUDE',   quip:'That is not dead, which eternal lies...',               loss:'And in strange eons, even death may die...' },
+  { e:'🚁', name:'HELI HEAD COMMANDO', power:'heli',     sig:'TARGET LOCKED!',     quip:'This is my sky!',                                       loss:'Mayday! Mayday!' },
+  { e:'🤖', name:'MEGABOT',            power:'sniper',   sig:'FIRING MAIN CANNON', quip:'Resistance is...not very smart!',                       loss:"I'll be back!" },
+];
+const BOSS_POW = {
+  chargeEvery: [6, 8], chargeWind: 0.8, chargeTime: 1.6,                 // 👺
+  breathEvery: 3.4, breathTime: 1.2, breathDmg: 7,                        // 👺 fire breath
+  fbEvery: 3.4, fbWind: 0.7, fbSpd: 7, fbDmg: 32, fbR: 0.9, fbSplashR: 2.4, fbSplash: 12,   // 🐲 mega fireball
+  summonEvery: 6, summonMax: 4, minionHp: 2,                              // 👽 minions are fodder: fixed 2 HP, up to 4 at once
+  sniperKeep: 24, aimTime: 1.5, lockTime: 0.35, snipeDmg: 24, snipeSpd: 45, snipeEvery: 3.6,   // 🤖
+  fairyKeep: 16, cloneEvery: 0.7, cloneMax: 12, cloneSpd: 6.5, cloneDmg: 6, cloneSway: 3.5,      // 🧚‍♀️ endless swarm of weak clones
+  cloneHp: 1.5, cloneChip: 1/45, cloneCoin: 3, fairyArmor: 0.25,   // each clone popped takes 1/45 of the boss bar; shooting the boss itself does 25%
+  heliKeep: 13, heliFly: 2.6, forward: 3.2, minForward: 2, bombEvery: 1.1, bombT: 1.3,           // 🚁 forced advance + bombs
+  bombR: 2.2, bombDmg: 16,
+};
+// DOMAINS — each boss's home turf. Domain i is active for the waves leading up to boss i,
+// and you move on to the next one when you leave the shop after beating it.
+const THEMES = [
+  { name:"DRAGON'S DOMAIN",  sky:['#02140a','#1f5c2a'], ground:['#06140a','#0f2a14'], side:['#1d4f2a','#081c0d'], accent:'#9dff3d', grid:'#ffe14d', moon:'🌕', cover:['#13341b','#24602f','#0b2111'] },
+  { name:'FIRE FIRE EMPIRE', sky:['#1a0402','#7a1f05'], ground:['#180804','#331008'], side:['#5c1d0b','#1c0804'], accent:'#ff4d2b', grid:'#ffcf3d', moon:'🏮', cover:['#3a1308','#6b250d','#260c05'] },
+  { name:'FAIRYTALE FOREST', sky:['#1c0620','#8a2f76'], ground:['#1a0a18','#3c1636'], side:['#6a2460','#1e081c'], accent:'#ff8ad8', grid:'#fff0fa', moon:'🌼', cover:['#3d1436','#73286a','#280c24'] },
+  { name:'ZARBLAX NEBULA',   sky:['#0b0620','#4a1a5c'], ground:['#120a18','#2a1630'], side:['#3b1d4f','#14081c'], accent:'#ff3df5', grid:'#00e5ff', moon:'🪐', cover:['#2b1340','#4a2560','#1e0d2b'] },
+  { name:'DEEP BLUE',        sky:['#010818','#0b3a6e'], ground:['#020a18','#06203a'], side:['#0f3557','#04101e'], accent:'#3db8ff', grid:'#7ff6ff', moon:'🫧', cover:['#0c2a44','#185080','#081a2c'] },
+  { name:'SUPER SKYWAY',     sky:['#4f86c6','#d6ecff'], ground:['#a9bccf','#e9f1f8'], side:['#e6eef6','#9fb2c6'], accent:'#ffffff', grid:'#5c7d9e', moon:'🌤️', cover:['#b8c8d8','#e4edf5','#98aabb'], day: true },
+  { name:'MECHA METROPOLIS', sky:['#0b0d12','#4a5262'], ground:['#0c0e12','#1d2128'], side:['#3a404c','#12151a'], accent:'#d8e0ea', grid:'#8fa3b8', moon:'🌐', cover:['#2a2f38','#4a525f','#1b1f26'] },
+];
+const TYPES = [
+  { e:'👾', hp:1, spd:3.0, coin:10, fire:3.2, shotDmg:6, shotSpd:15, ai:'standard' },  // shoots, walks around cover
+  { e:'👻', hp:2, spd:4.5, coin:20, fire:0, ai:'ghost' },                               // phases through cover (damaging it), touch only
+  { e:'👹', hp:4, spd:2.2, coin:40, fire:5.0, ai:'mortar' },                            // hides behind cover, peeks out to lob mortars
+  { e:'💀', hp:1, spd:6.0, coin:30, fire:0, ai:'rusher' },                              // 2× 👾 speed, touch only
+];
+// kind: gun = fires with the fire buttons · pop = one-use power-up (incl. the shield), used with the POP! button
+const WEAPONS = {
+  pistol:  { icon:'🔫', name:'PISTOL', kind:'gun' },
+  spread:  { icon:'🔱', name:'SPREAD GUN', kind:'gun', ammo:12, price:80,  desc:'shotgun blast' },
+  grenade: { icon:'💣', name:'GRENADES', kind:'gun', ammo:5, price:100, desc:'arcing blast' },
+  rifle:   { icon:'', short:'AR', name:'ASSAULT RIFLE', kind:'gun', ammo:60, price:120, desc:'fast, low heat' },
+  pulse:   { icon:'⚡', name:'ENERGY PULSE', kind:'gun', ammo:3, price:110, desc:'hits all nearby' },
+  sniper:  { icon:'🎯', name:'SNIPER', kind:'gun', ammo:8, price:130, desc:'huge dmg, max heat' },
+  shield:  { icon:'🛡️', name:'SHIELD', kind:'pop',  ammo:1, price:90,  desc:'10s · pistol only' },
+  overheal:{ icon:'💖', name:'OVERHEAL', kind:'pop', ammo:1, price:70,  desc:'+50 HP over max' },
+  power:   { icon:'💪', name:'POWER', kind:'pop', ammo:1, price:70,  desc:'2× damage 8s' },
+  chill:   { icon:'🧊', name:'CHILL', kind:'pop', ammo:1, price:50,  desc:'no heat 8s' },
+};
+// GEAR: permanent player upgrades for the run (don't use the special slot). Price = base × next level.
+const GEAR = {
+  boots: { icon:'👟', name:'BOOTS', desc:'+10% move speed', price: 80 },
+  vest:  { icon:'🦺', name:'VEST',  desc:'+10% max health', price: 80 },
+};
+const GEAR_MAX = 3, GEAR_SPEED = 0.10, GEAR_HP = 0.10, BASE_HP = 100;
+const DROP_POOL = ['spread', 'grenade', 'rifle', 'pulse', 'sniper'];   // pops (incl. shield) are shop-only
+
+const rand = (a,b) => a + Math.random()*(b-a);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+
+// =====================================================================
+// state
+// =====================================================================
+let state = 'title', best = 0;
+let p, enemies, bullets, eshots, mortars, nades, pickups, drops, parts, walls, nextWallZ;
+let score, wallet, wave, spawnT, toSpawn, cd, flash, hurt, shake, msg, msgT, toastTxt, toastT;
+let bob, tilt, moveAmt, lean, tapQueued, gauges, special, active;
+let kills, shotsFired, shotsHit, timeAlive, killer, deadT, newBest;
+let shopT = 0, upg = {}, gear = {};
+let hand = 1, recoil = 0;   // akimbo: which hand fired last, and its kick
+let mode = 'normal', rushBest = 0;   // 'normal' | 'rush' · rushBest = most bosses beaten in one rush
+let theme = THEMES[0], bossesBeaten = 0, themeFlash = 0, pendingDomain = false, intro = null, introT = 0, lossTxt = '', lossT = 0;
+const INTRO_TIME = 4, INTRO_SKIP = 1, LOSS_TIME = 3.2;   // ⚠️ BOSS INCOMING card: seconds shown · tap-to-skip after
+let paused = false, shopOpen = false, clearT = 0, combo = 0, lastKill = -99, bestCombo = 0;
+let buffs, shieldT, shieldHit;
+
+function resetWorld(){
+  p = { x:0, z:0, hp:BASE_HP, maxHp:BASE_HP };
+  gear = { boots: 0, vest: 0 };
+  enemies = []; bullets = []; eshots = []; mortars = []; nades = []; pickups = []; drops = []; parts = [];
+  walls = []; nextWallZ = 10;
+  score = 0; wallet = 0; wave = 0; spawnT = 0; toSpawn = 0; cd = 0; flash = 0; hurt = 0; shake = 0;
+  msg = ''; msgT = 0; toastTxt = ''; toastT = 0;
+  bob = 0; tilt = 0; moveAmt = 0; lean = 0; tapQueued = false;
+  gauges = {}; for (const k of ['pistol', 'rifle', 'sniper', 'spread']) gauges[k] = { h: 0, over: false, since: 9 };
+  special = null; active = 'pistol';
+  kills = 0; shotsFired = 0; shotsHit = 0; timeAlive = 0; killer = '❓'; deadT = 0; newBest = false;
+  paused = false; shopOpen = false; clearT = 0; combo = 0; lastKill = -99; bestCombo = 0;
+  buffs = { power: 0, chill: 0 }; shieldT = 0; shieldHit = 0;
+  upg = {}; for (const w of UPG_WEAPONS) upg[w] = { cd: 0, pwr: 0 };
+  theme = THEMES[0]; bossesBeaten = 0; themeFlash = 0; pendingDomain = false; intro = null; introT = 0; lossTxt = ''; lossT = 0;
+  document.body.classList.remove('shopping');
+}
+resetWorld();
+function canStart(){ return state === 'title' || (state === 'over' && deadT > RETRY_DELAY); }
+function start(m = mode){
+  resetWorld(); mode = m; state = 'play';
+  if (mode !== 'rush'){ nextWave(); return; }
+  wallet = RUSH_START_COINS;                                  // 👑 a head start before the first boss
+  const k = Math.random() < 0.5 ? 'cd' : 'pwr'; upg.pistol[k]++;
+  openShop();
+  $('shopMsg').textContent = '🎁 Boss Rush head start: +' + RUSH_START_COINS + ' 🪙 and a free 🔫 ' + (k === 'cd' ? '⏩ fire rate' : '💥 power') + ' upgrade!';
+}
+function nextWave(){
+  if (mode === 'rush'){   // 👑 BOSS RUSH: straight to the next boss
+    wave = (Math.floor(wave/BOSS_EVERY) + 1)*BOSS_EVERY; toSpawn = 0; spawnBoss();
+    return;
+  }
+  wave++;
+  if (wave % BOSS_EVERY === 0){ toSpawn = 0; spawnBoss(); return; }
+  toSpawn = 4 + wave*3; spawnT = 1.5; msg = 'WAVE ' + wave; msgT = 2;
+}
+function spawnBoss(){
+  const b = BOSS_LIST[(wave/BOSS_EVERY - 1) % BOSS_LIST.length];
+  const hp = Math.round(BOSS.hp*(1 + (wave - 1)*HP_PER_WAVE));   // 80 HP at wave 5, 130 at wave 10…
+  enemies.push({ e: b.e, name: b.name, power: b.power, boss: true, ai: 'boss', hp, max: hp, rootMax: hp, gen: 0, scale: 1,
+                 x: 0, z: p.z + 40, spd: BOSS.spd, fly: b.power === 'heli' ? BOSS_POW.heliFly : 0,
+                 keep: b.power === 'sniper' ? BOSS_POW.sniperKeep : b.power === 'fairy' ? BOSS_POW.fairyKeep : BOSS.keep,
+                 coin: mode === 'rush' ? 0 : BOSS.coin + wave*20, size: BOSS.size, hitR: BOSS.hitR, wob: 0, hit: 0, kv: 0,
+                 fireT: 3, stompT: 0, touchT: 0, chargeT: rand(...BOSS_POW.chargeEvery), sumT: b.power === 'fairy' ? 1.5 : 3 });
+  intro = b; introT = INTRO_TIME; msgT = 0; releaseAll();   // the fight waits behind the BOSS INCOMING card
+}
+function endIntro(){ introT = 0; shake = 18; }
+function setTheme(i){
+  theme = THEMES[i % THEMES.length]; themeFlash = 1;
+  msg = theme.moon + ' ' + theme.name; msgT = 2.8;
+}
+function toast(t){ toastTxt = t; toastT = 1.3; }
+function addPart(x, z, y, txt, color, life=0.6, scale=1){ parts.push({ x, z, y, txt, color, t: life, life, scale }); }
+const dmgMul = () => buffs.power > 0 ? 2 : 1;
+// every Pop gets a glow: weapons, screen-edge tint and crosshair take on its colour (stacked if several are active)
+const FX_COLOR = { power: '#ff7a00', chill: '#7fd8ff', overheal: '#ff6bff', shield: '#ffd34d' };
+function activeFx(){
+  const a = [];
+  if (buffs.power > 0) a.push('power');
+  if (buffs.chill > 0) a.push('chill');
+  if (p.hp > p.maxHp) a.push('overheal');   // lasts while you're above max health
+  if (shieldT > 0) a.push('shield');
+  return a;
+}
+const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+const moveSpeed = () => MOVE_SPEED*(1 + GEAR_SPEED*gear.boots);
+const overhealMax = () => p.maxHp + (OVERHEAL_MAX - BASE_HP);
+const cdMul  = w => 1 - UPG_CD*(upg[w]?.cd || 0);     // 1 → 0.85 → 0.70 → 0.55
+const pwrMul = w => 1 + UPG_PWR*(upg[w]?.pwr || 0);   // 1 → 1.25 → 1.50 → 1.75
+const wName = t => (WEAPONS[t].icon ? WEAPONS[t].icon + ' ' : '') + WEAPONS[t].name;
+
+// =====================================================================
+// input: keyboard
+// =====================================================================
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.key === 'Shift') keys.Shift = true;
+  if (shopOpen){ if (e.code === 'Enter' && !e.repeat && SHOP_TIME - shopT > 1) closeShop(); return; }   // 1 s grace so a fire-press can't skip the shop
+  if (introT > 0 && !paused){ if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && INTRO_TIME - introT > INTRO_SKIP) endIntro(); return; }
+  if (e.code === 'Escape' && document.body.classList.contains('panel')){ closePanel(); return; }
+  if ((e.code === 'Enter' || e.code === 'Space') && state === 'won' && deadT > RETRY_DELAY){ toMenu(); return; }
+  if ((e.code === 'Enter' || e.code === 'Space') && canStart() && !document.body.classList.contains('panel')) start(state === 'title' ? 'normal' : mode);
+  if (state === 'play' && !e.repeat && (e.code === 'KeyP' || e.code === 'Escape')) setPaused(!paused);
+  if (state === 'play' && !paused && !e.repeat){
+    if (e.code === 'KeyQ') toggleWeapon();
+    if (e.code === 'KeyE') tryPickup();
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') tapQueued = true;   // ⌨️ Enter = tap fire, Shift = auto
+  }
+  if (['Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; if (e.key === 'Shift') keys.Shift = false; });
+
+// =====================================================================
+// input: touch (joystick, fire buttons, weapon button, pause)
+// =====================================================================
+const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+if (isTouch) document.body.classList.add('touch'); else document.body.classList.add('kbm');   // 🖱️⌨️ desktop layout
+const btns = [...document.querySelectorAll('#touch .btn')];
+const joyEl = $('joy'), knob = $('knob'), wpnEl = $('wpn'), wpnRing = $('wpnRing');
+const joy = { x:0, y:0, id:null, cx:0, cy:0 };
+const JOY_MAX = 52, JOY_DEAD = 0.12;
+const fingers = new Map();
+const touchHeld = {};
+const wpnPress = { id:null, t0:0, done:false };
+const pauseTap = { id: null, x: 0, y: 0, t: 0 };
+resize();   // needs the control positions, so it runs after the controls exist
+
+function inRect(x, y, r, pad){ return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad; }
+function btnAt(x, y){
+  for (const b of btns){ const r = b.getBoundingClientRect(); if (r.width && inRect(x, y, r, 10)) return b; }   // skip hidden buttons
+  return null;
+}
+function refreshTouch(){
+  const activeBtns = new Set();
+  for (const f of fingers.values()){ const b = btnAt(f.x, f.y); if (b) activeBtns.add(b); }
+  for (const b of btns){
+    const k = b.dataset.k, on = activeBtns.has(b);
+    if (on !== !!touchHeld[k]){
+      touchHeld[k] = on; keys[k] = on;
+      if (on && k === 'Tap') tapQueued = true;
+    }
+    b.classList.toggle('on', on);
+  }
+}
+function setJoy(x, y){
+  let dx = x - joy.cx, dy = y - joy.cy;
+  const len = Math.hypot(dx, dy);
+  if (len > JOY_MAX){ dx *= JOY_MAX/len; dy *= JOY_MAX/len; }
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+  let jx = dx/JOY_MAX, jy = -dy/JOY_MAX;
+  const m = Math.hypot(jx, jy);
+  if (m < JOY_DEAD){ jx = jy = 0; }
+  else { const k = (m - JOY_DEAD)/(1 - JOY_DEAD)/m; jx *= k; jy *= k; }
+  joy.x = jx; joy.y = jy;
+}
+function releaseJoy(){ joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; joyEl.classList.remove('on'); }
+function releaseAll(){
+  for (const k in keys) keys[k] = false; tapQueued = false;
+  fingers.clear(); refreshTouch(); releaseJoy();
+  wpnPress.id = null; wpnEl.classList.remove('on'); pauseTap.id = null;
+}
+function setPaused(on){ if (state !== 'play' || shopOpen) return; paused = on; releaseAll(); }
+function onControl(x, y){
+  if (btnAt(x, y) || inRect(x, y, wpnEl.getBoundingClientRect(), 12)) return true;
+  const r = joyEl.getBoundingClientRect();
+  return r.width > 0 && Math.hypot(x - (r.left + r.width/2), y - (r.top + r.height/2)) < r.width*0.75;
+}
+function inPauseZone(x, y){   // the middle of the view, clear of the HUD — and never on a control
+  if (onControl(x, y)) return false;
+  const yBottom = H > W ? VH*0.88 : H*0.85;
+  return x > W*0.2 && x < W*0.8 && y > Math.max(110, VH*0.12) && y < yBottom;
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') setPaused(true); });
+
+function pointerDown(e){
+  if (shopOpen) return;                                         // shop cards handle their own taps
+  if (state === 'title') return;                                // menu buttons handle the title screen
+  if (state === 'won'){ if (deadT > RETRY_DELAY) toMenu(); return; }
+  if (state !== 'play'){ if (canStart()) start(); return; }    // the tap that starts a game does nothing else
+  if (paused) return;                                           // pause menu buttons handle taps while paused
+  if (introT > 0){ if (INTRO_TIME - introT > INTRO_SKIP) endIntro(); return; }   // tap skips the boss card
+  if (e.pointerType === 'mouse') return;   // ⌨️ desktop plays on the keyboard; mouse clicks do nothing mid-game
+  if (inPauseZone(e.clientX, e.clientY)){
+    pauseTap.id = e.pointerId; pauseTap.x = e.clientX; pauseTap.y = e.clientY; pauseTap.t = performance.now();
+    return;
+  }
+  if (paused) return;
+  if (wpnPress.id === null && inRect(e.clientX, e.clientY, wpnEl.getBoundingClientRect(), 8)){
+    wpnPress.id = e.pointerId; wpnPress.t0 = performance.now(); wpnPress.done = false;
+    wpnEl.classList.add('on'); return;
+  }
+  if (e.pointerType === 'mouse') return;
+  const r = joyEl.getBoundingClientRect(), cx = r.left + r.width/2, cy = r.top + r.height/2;
+  if (joy.id === null && Math.hypot(e.clientX - cx, e.clientY - cy) < r.width*0.75){
+    joy.id = e.pointerId; joy.cx = cx; joy.cy = cy; joyEl.classList.add('on');
+    setJoy(e.clientX, e.clientY); return;
+  }
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  refreshTouch();
+}
+function pointerMove(e){
+  if (e.pointerId === joy.id){ setJoy(e.clientX, e.clientY); return; }
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  refreshTouch();
+}
+function pointerUp(e){
+  if (e.pointerId === pauseTap.id){
+    pauseTap.id = null;
+    const quick = performance.now() - pauseTap.t < 450, still = Math.hypot(e.clientX - pauseTap.x, e.clientY - pauseTap.y) < 30;
+    if (e.type === 'pointerup' && quick && still) setPaused(!paused);
+    return;
+  }
+  if (e.pointerId === wpnPress.id){
+    if (!wpnPress.done && e.type === 'pointerup') toggleWeapon();   // short press = swap
+    wpnPress.id = null; wpnEl.classList.remove('on'); wpnRing.style.background = '';
+    return;
+  }
+  if (e.pointerId === joy.id){ releaseJoy(); return; }
+  fingers.delete(e.pointerId); refreshTouch();
+}
+document.addEventListener('pointerdown', pointerDown);
+document.addEventListener('pointermove', pointerMove);
+document.addEventListener('pointerup', pointerUp);
+document.addEventListener('pointercancel', pointerUp);
+const scrolly = e => e.target.closest && e.target.closest('.scroll');   // Rules / Monsterpedia pages may scroll
+document.addEventListener('touchstart', e => { if (!scrolly(e)) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove',  e => { if (!scrolly(e)) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', releaseAll);
+
+// =====================================================================
+// title menu: PLAY · RULES · MONSTERPEDIA
+// =====================================================================
+function menuButton(id, fn){
+  const el = $(id);
+  el.addEventListener('pointerdown', () => el.classList.add('press'));
+  el.addEventListener('pointerleave', () => el.classList.remove('press'));
+  el.addEventListener('pointerup', () => { el.classList.remove('press'); fn(); });
+}
+function openPanel(title, html){
+  $('pTitle').textContent = title; $('pBody').innerHTML = html;
+  document.body.classList.add('panel'); document.body.classList.remove('menu');
+  $('pBody').scrollTop = 0;   // after it's visible, so each page opens at the top
+}
+function closePanel(){ document.body.classList.remove('panel'); }
+const R = (icon, html) => `<div class="row"><div class="ri">${icon}</div><div>${html}</div></div>`;
+function rulesHTML(){
+  return `<div class="sec">🎮 CONTROLS</div>` +
+    R('🕹️', '<b>Joystick</b> — move in any direction. Hold the phone upright.') +
+    R('🔥', '<b>AUTO</b> — hold to fire nonstop. <b>💥 TAP</b> — one shot per tap, and builds less heat.') +
+    R('⇄', '<b>Weapon button</b> — tap to swap between your pistol and your special. Hold to grab a weapon off the ground.') +
+    R('⏸', '<b>Tap the middle of the screen</b> to pause. On a computer: WASD move, Enter fire, hold Shift for auto fire, Q swap, E grab, Esc pause.') +
+    `<div class="sec">🔫 AKIMBO WEAPONS</div>` +
+    R('🔫', '<b>Pistols</b> — infinite ammo. Shots alternate between your two guns.') +
+    R('🌡️', '<b>Heat</b> — pistol, rifle, sniper and spread gun each have their own gauge. Overheat locks that gun until it cools; <b>swap</b> to keep shooting (holstered guns cool fast).') +
+    R('🎒', '<b>Special slot</b> — holds one weapon or Pistol Pop. Specials have limited ammo; walking over a matching drop adds ammo. Drops vanish after 10 seconds.') +
+    R(iconHTML('rifle'), '<b>Assault Rifle</b> — fast, low heat.') +
+    R('🔱', '<b>Spread Gun</b> — a shotgun: 5 full-damage pellets. Devastating up close, weak at range.') +
+    R('💣', '<b>Grenades</b> — lobbed over cover; the ❌ marks where it lands. The blast hurts you too!') +
+    R('⚡', '<b>Energy Pulse</b> — 3 uses; hits everything near you and wipes out incoming shots.') +
+    R('🎯', '<b>Sniper</b> — huge damage, pierces enemies, fills its heat gauge every shot.') +
+    `<div class="sec">✨ PISTOL POPS</div>` +
+    R('💥', 'One-use power-ups for your pistols, sold in the shop. Equip one and press the big <b>POP!</b> button.') +
+    R('💖', '<b>Overheal</b> — +50 HP above your max (slowly fades back).') +
+    R('💪', '<b>Power</b> — double damage for 8 seconds.') +
+    R('🧊', '<b>Chill</b> — no heat for 8 seconds.') +
+    R('🛡️', '<b>Shield</b> — 10 seconds; you take 30% damage and enemies are shoved back. Pistol only while it\'s up.') +
+    `<div class="sec">🧱 COVER</div>` +
+    R('🧱', 'Walls are built from bricks. Shots fly at chest height and hit the <b>top</b> row — knock a top brick out and you can shoot through the gap (so can they). Break both bricks in two neighbouring columns to walk through.') +
+    `<div class="sec">🪙 COINS · 🛒 SHOP</div>` +
+    R('🪙', 'Kills pay coins. Kills less than 2.5 s apart build a <b>combo</b>, up to ×' + COMBO_MAX + '. Coins earned are your score.') +
+    R('🛒', 'After each wave the shop opens for 30 seconds: <b>3 random items</b> + <b>1 weapon upgrade</b>. You can pick one weapon or Pistol Pop per visit.') +
+    R('🥾', '<b>Gear</b> — 👟 Boots (+10% speed) and 🦺 Vest (+10% max health). Gear and 🔧 upgrades last the whole run.') +
+    R('❤️', 'Hearts on the ground heal 10 HP. The shop\'s Full Health refills you completely.') +
+    `<div class="sec">🌊 WAVES · 👑 BOSSES</div>` +
+    R('🌊', 'Each wave adds more (and tougher) enemies. Enemies you run past reappear further ahead.') +
+    R('👑', 'Every 5th wave a <b>boss</b> guards its domain — each with a surprise or two. Beat it, and when you leave the shop you move on to the next domain.') +
+    R('🏁', '<b>Boss Rush</b> (from the menu): endless bosses back to back, with a shop between each. Every boss pays a flat 🪙 ' + RUSH_REWARD + ' and a 👑. Finish a loop of all ' + BOSS_LIST.length + ' and ' + MEGA_COST + ' 👑 become 1 ' + MEGA + ' — then the loop starts over, tougher, with boss attacks +' + Math.round(RUSH_LOOP_SPD*100) + '% faster each time.') +
+    R('🍞', 'Run out of health and you\'re toast. Good luck!');
+}
+const PEDIA = {
+  '👾': { name: 'INVADER', quip: 'Give us your quarters!', traits: ['Energy Blasts', 'Chips at Cover'] },
+  '👻': { name: 'PHANTOM', quip: "You can't hide!",        traits: ['Passes through walls', 'Damages bricks', 'Ghostly Touch'] },
+  '👹': { name: 'DEMON',   quip: 'BOOM! BOOM! BOOM!',       traits: ['Lobs mortars', 'Takes cover', 'Charges at mortals'] },
+  '💀': { name: 'SKULL',   quip: 'Give me a hug!',          traits: ['Runs fast', 'Ghostly Touch'] },
+};
+function pediaHTML(){
+  let h = `<div class="sec">ENEMIES</div>`;
+  for (const t of TYPES){
+    const d = PEDIA[t.e];
+    h += `<div class="mon"><div class="monTop"><div class="monE">${t.e}</div><div class="monN">${d.name}<small><i>“${d.quip}”</i></small></div></div>` +
+         `<p class="traits">${d.traits.join(' • ')}</p></div>`;
+  }
+  h += `<div class="sec">👑 BOSSES — every ${BOSS_EVERY}th wave</div>` +
+       `<p style="font-size:13px;opacity:.8;margin:4px 2px 0">Each boss rules its own domain, each tougher than the last!</p>`;
+  BOSS_LIST.forEach((b, i) => {
+    const d = THEMES[i];
+    h += `<div class="mon boss"><div class="monTop"><div class="monE">${b.e}</div><div class="monN">${b.name}<small>${d.moon} ${d.name}</small></div></div>` +
+         `<p class="sigL">• ${b.sig} •</p><p><i>“${b.quip}”</i></p><p class="lossL"><i>“${b.loss}”</i></p></div>`;
+  });
+  return h;
+}
+$('mVer').textContent = 'v' + VERSION;
+menuButton('mPlay', () => { if (state === 'title') start('normal'); });
+menuButton('mRush', () => { if (state === 'title') start('rush'); });
+menuButton('pResume', () => setPaused(false));
+menuButton('pQuit', quitToMenu);
+function quitToMenu(){
+  if (state !== 'play') return;
+  if (mode !== 'rush') best = Math.max(best, score); else rushBest = Math.max(rushBest, bossesBeaten);
+  toMenu();
+}
+function toMenu(){ resetWorld(); state = 'title'; releaseAll(); }
+menuButton('mRules', () => openPanel('📜 RULES', rulesHTML()));
+menuButton('mPedia', () => openPanel('📖 MONSTERPEDIA', pediaHTML()));
+menuButton('pClose', closePanel);
+
+// =====================================================================
+// shop
+// =====================================================================
+// Roguelike shop: every visit rolls 3 random items you can take into battle + 1 random weapon upgrade.
+const SHOP_ITEMS = ['heal', 'spread', 'grenade', 'rifle', 'pulse', 'sniper', 'shield', 'overheal', 'power', 'chill'];
+const SHOP_SLOTS = 3;
+let offers = [], pickedSpecial = false;   // bought a weapon/Pop this visit → the others lock
+function shuffle(a){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function rollShop(){
+  const pool = [...SHOP_ITEMS.map(id => ({ kind: 'item', id })),
+                ...Object.keys(GEAR).filter(id => gear[id] < GEAR_MAX).map(id => ({ kind: 'gear', id }))];
+  offers = shuffle(pool).slice(0, SHOP_SLOTS).map(o => ({ ...o, sold: false }));
+  const ups = [];
+  for (const w of UPG_WEAPONS) for (const k of ['cd', 'pwr']) if (upg[w][k] < UPG_MAX) ups.push({ w, k });
+  if (ups.length){ const u = ups[Math.floor(Math.random()*ups.length)]; offers.push({ kind: 'upg', w: u.w, k: u.k, sold: false }); }
+}
+function openShop(){
+  shopOpen = true; shopT = SHOP_TIME; releaseAll();
+  rollShop(); pickedSpecial = false; buildShopCards();
+  document.body.classList.add('shopping');
+  $('shopMsg').textContent = '';
+  renderShop();
+}
+function closeShop(timedOut){
+  if (!shopOpen) return;
+  shopOpen = false;
+  if (timedOut) toast('⏱ SHOP CLOSED');
+  document.body.classList.remove('shopping');
+  nextWave();
+  if (pendingDomain){ pendingDomain = false; setTheme(bossesBeaten); toast('WAVE ' + wave); }
+}
+function priceOf(id){ return id === 'heal' ? HEAL_PRICE : WEAPONS[id].price; }
+function upgPrice(w, k){ return UPG_BASE[w]*(upg[w][k] + 1); }
+const offerPrice = o => o.kind === 'upg' ? upgPrice(o.w, o.k) : o.kind === 'gear' ? GEAR[o.id].price*(gear[o.id] + 1) : priceOf(o.id);
+function buildShopCards(){
+  const grid = $('shopGrid'); grid.innerHTML = '';
+  offers.forEach((o, i) => {
+    const d = document.createElement('div');
+    d.style.setProperty('--i', i + 2);
+    if (o.kind === 'upg'){
+      d.className = 'card upgc';
+      d.innerHTML = `<div class="tag">🔧 UPGRADE</div><div class="ic">${iconHTML(o.w)}</div>` +
+        `<div class="nm">${WEAPONS[o.w].name}</div>` +
+        `<div class="ds">${o.k === 'cd' ? '⏩ COOLDOWN · −15% delay & heat' : '💥 POWER · +25% damage'}</div>` +
+        `<div class="pips"></div><div class="pr"></div>`;
+    } else if (o.kind === 'gear'){
+      const gd = GEAR[o.id];
+      d.className = 'card gearc';
+      d.innerHTML = `<div class="tag">🥾 GEAR</div><div class="ic">${gd.icon}</div><div class="nm">${gd.name}</div>` +
+        `<div class="ds">${gd.desc} · whole run</div><div class="pips"></div><div class="pr"></div>`;
+    } else {
+      const id = o.id, wd = WEAPONS[id];
+      d.className = 'card' + (id === 'heal' ? ' heal' : wd.kind === 'pop' ? ' pop' : '');
+      d.innerHTML = id === 'heal'
+        ? '<div class="tag">❤️ HEAL</div><div class="ic">❤️</div><div class="nm">FULL HEALTH</div><div class="ds">refill to max</div><div class="pr"></div>'
+        : `<div class="tag">${wd.kind === 'pop' ? '✨ PISTOL POP' : '🔫 WEAPON'}</div><div class="ic">${iconHTML(id)}</div>` +
+          `<div class="nm">${wd.name}</div><div class="ds">${wd.desc} · ×${wd.ammo}</div><div class="pr"></div>`;
+    }
+    d.addEventListener('pointerup', () => buyOffer(i));
+    grid.appendChild(d);
+  });
+}
+function kitHTML(){   // your loadout: weapon upgrades (pistol always) + gear
+  const pp = n => '<span class="pp">' + '●'.repeat(n) + '○'.repeat(UPG_MAX - n) + '</span>';
+  const chips = [];
+  for (const w of UPG_WEAPONS){
+    const u = upg[w];
+    if (w === 'pistol' || u.cd || u.pwr) chips.push(iconTxt(w) + ' ⏩' + pp(u.cd) + ' 💥' + pp(u.pwr));
+  }
+  for (const id in GEAR) if (gear[id]) chips.push(GEAR[id].icon + ' ' + pp(gear[id]));
+  return '<span class="lbl">LOADOUT</span>' + chips.map(c => '<span class="k">' + c + '</span>').join('');
+}
+function renderShop(){
+  $('shopCoins').textContent = '🪙 ' + wallet;
+  const hp = Math.ceil(p.hp);
+  const mx = p.maxHp;
+  $('shopHPTxt').textContent = '❤️ ' + hp + (hp > mx ? '' : ' / ' + mx);
+  $('shopHPTxt').style.color = hp > mx ? '#ff9bff' : hp > 30 ? '#ff6b8a' : '#ff2b2b';
+  $('shopHPFill').style.width = Math.min(100, hp/mx*100) + '%';
+  $('shopHPOver').style.width = Math.max(0, (hp - mx)/mx*100) + '%';   // overheal shown in pink on top
+  $('shopKit').innerHTML = kitHTML();
+  $('shopSlot').innerHTML = special
+    ? 'special slot: <b>' + (special.type === 'rifle' ? 'AR ' : '') + wName(special.type) + ' ×' + special.ammo + '</b> · ' + (pickedSpecial ? 'picked this visit 🔒' : 'buying a different weapon/Pistol Pop replaces it')
+    : 'special slot: <b>empty</b>';
+  $('shopGo').textContent = mode === 'rush' ? '▶ NEXT BOSS ' + (bossesBeaten % BOSS_LIST.length + 1) + '/' + BOSS_LIST.length : '▶ START WAVE ' + (wave + 1);
+  [...$('shopGrid').children].forEach((d, i) => {
+    const o = offers[i], pr = offerPrice(o);
+    d.querySelector('.pr').textContent = o.sold ? '' : '🪙 ' + pr;
+    if (o.kind === 'upg' || o.kind === 'gear'){   // pips = the level you have NOW (first one shows ○○○)
+      const cur = o.kind === 'upg' ? upg[o.w][o.k] : gear[o.id];
+      d.querySelector('.pips').textContent = '●'.repeat(cur) + '○'.repeat(UPG_MAX - cur);
+    }
+    d.classList.toggle('sold', o.sold);
+    const locked = !o.sold && pickedSpecial && isSpecialOffer(o);
+    d.classList.toggle('blocked', locked);
+    d.classList.toggle('poor', !o.sold && (wallet < pr || (o.id === 'heal' && p.hp >= p.maxHp)));
+  });
+}
+function tickShop(dt){   // runs from the frame loop: the shop clock keeps going while the game is frozen
+  shopT -= dt;
+  const left = Math.max(0, shopT);
+  $('shopTimeTxt').textContent = '⏱ ' + Math.ceil(left) + 's';
+  $('shopTimeFill').style.width = (left/SHOP_TIME*100) + '%';
+  $('shop').classList.toggle('hurry', left <= 5);
+  if (shopT <= 0) closeShop(true);
+}
+const isSpecialOffer = o => o.kind === 'item' && o.id !== 'heal';   // weapons + Pops share the one special slot
+function shopNote(t){ $('shopMsg').textContent = t; }
+function buyOffer(i){
+  const o = offers[i];
+  if (!shopOpen || !o || o.sold) return;
+  if (pickedSpecial && isSpecialOffer(o)) return shopNote('you already picked a weapon/Pistol Pop this visit');
+  const pr = offerPrice(o);
+  if (o.id === 'heal' && p.hp >= p.maxHp) return shopNote('health is already full');
+  if (wallet < pr) return shopNote('not enough coins — need 🪙 ' + pr);
+  wallet -= pr; o.sold = true;
+  if (o.kind === 'upg'){
+    upg[o.w][o.k]++;
+    shopNote('🔧 ' + WEAPONS[o.w].name + (o.k === 'cd' ? ' ⏩ cooldown' : ' 💥 power') + ' → level ' + upg[o.w][o.k] + ' (for the rest of the run)');
+  } else if (o.id === 'heal'){ p.hp = Math.max(p.hp, p.maxHp); shopNote('❤️ health refilled'); }
+  else if (o.kind === 'gear'){
+    gear[o.id]++;
+    if (o.id === 'vest'){ const add = BASE_HP*GEAR_HP; p.maxHp += add; p.hp += add; }
+    shopNote(GEAR[o.id].icon + ' ' + GEAR[o.id].name + ' → level ' + gear[o.id] + (o.id === 'vest' ? ' · max health ' + p.maxHp : ' · speed +' + Math.round(gear.boots*GEAR_SPEED*100) + '%'));
+  }
+  else {
+    const wdef = WEAPONS[o.id];
+    if (special && special.type === o.id){ special.ammo += wdef.ammo; shopNote('+' + wdef.ammo + ' ' + wName(o.id)); }
+    else {
+      const old = special;
+      special = { type: o.id, ammo: wdef.ammo };
+      shopNote('bought ' + wName(o.id) + (old ? ' (replaced ' + wName(old.type) + ')' : ''));
+    }
+    active = 'special';
+    pickedSpecial = true;
+  }
+  renderShop();
+}
+$('shopGo').addEventListener('pointerup', () => { if (shopOpen) closeShop(); });
+
+// =====================================================================
+// cover walls
+// =====================================================================
+const brickW = w => 2*w.w/w.cols;
+const brickRow = y => Math.min(WALL_ROWS - 1, Math.max(0, Math.floor(y/(WALL_H/WALL_ROWS))));
+function wallAt(x, z, y=0, pad=0){   // is there a brick at this height overlapping x±pad, z±pad?
+  if (y >= WALL_H) return null;
+  const r = brickRow(y);
+  for (const w of walls){
+    if (w.gone || Math.abs(x - w.x) >= w.w + pad || Math.abs(z - w.z) >= w.d + pad) continue;
+    const bw = brickW(w), left = w.x - w.w;
+    const c0 = Math.max(0, Math.floor((x - pad - left)/bw)), c1 = Math.min(w.cols - 1, Math.floor((x + pad - left)/bw));
+    for (let c = c0; c <= c1; c++) if (w.bricks[r][c]) return w;
+  }
+  return null;
+}
+function segBrick(x, z0, z1, y){   // first brick a straight shot at height y runs into
+  if (y >= WALL_H || y < 0) return null;
+  const lo = Math.min(z0, z1), hi = Math.max(z0, z1), r = brickRow(y);
+  for (const w of walls){
+    if (w.gone || Math.abs(x - w.x) >= w.w || lo > w.z + w.d || hi < w.z - w.d) continue;
+    const c = clamp(Math.floor((x - (w.x - w.w))/brickW(w)), 0, w.cols - 1);
+    if (w.bricks[r][c]) return { w, r, c };
+  }
+  return null;
+}
+function brickCenter(w, r, c){ return { x: w.x - w.w + (c + 0.5)*brickW(w), y: (r + 0.5)*WALL_H/WALL_ROWS }; }
+function damageBrick(w, r, c, dmg){
+  const b = w.bricks[r][c]; if (!b) return;
+  b.hp -= dmg; b.hit = 0.1;
+  if (b.hp > 0) return;
+  const k = brickCenter(w, r, c);
+  for (let rr = r; rr < WALL_ROWS; rr++){        // knock out this brick — and anything resting on it
+    if (rr > r && !w.bricks[rr][c]) break;
+    w.bricks[rr][c] = null;
+    addPart(k.x, w.z - w.d, (rr + 0.5)*WALL_H/WALL_ROWS, '🧱', null, rand(0.4, 0.7), 0.3);
+  }
+  addPart(k.x, w.z - w.d, k.y, '💨', null, 0.4, 0.6);
+  if (w.bricks.every(row => row.every(x => !x))){ w.gone = true; if (Math.abs(w.z - p.z) < 15) shake = Math.max(shake, 6); }
+}
+function blastWalls(x, z, R, dmg){   // explosions: bricks nearest the blast are wrecked, farther ones chipped
+  for (const w of walls){
+    if (w.gone) continue;
+    for (let r = 0; r < WALL_ROWS; r++) for (let c = 0; c < w.cols; c++){
+      if (!w.bricks[r][c]) continue;
+      const k = brickCenter(w, r, c), d = Math.hypot(k.x - x, w.z - z);
+      if (d < R) damageBrick(w, r, c, dmg*(1 - d/R) + 1);
+    }
+  }
+}
+function crushWall(w, x, half, dmg){   // something big pushing through: every brick it overlaps, both rows
+  const bw = brickW(w), left = w.x - w.w;
+  const c0 = Math.max(0, Math.floor((x - half - left)/bw)), c1 = Math.min(w.cols - 1, Math.floor((x + half - left)/bw));
+  for (let c = c0; c <= c1; c++) for (let r = WALL_ROWS - 1; r >= 0; r--) damageBrick(w, r, c, dmg);
+}
+function makeWall(x, z, w){
+  const cols = Math.max(2, Math.round(w*2/0.7));
+  const bricks = [...Array(WALL_ROWS)].map(() => [...Array(cols)].map(() => ({ hp: BRICK_HP, hit: 0 })));
+  return { x, z, w, d: 0.3, cols, bricks };
+}
+function genWalls(){
+  while (nextWallZ < p.z + 80){
+    const n = Math.random() < 0.45 ? 2 : 1, placed = [];
+    for (let i = 0; i < n; i++){
+      for (let tries = 0; tries < 6; tries++){
+        const w = rand(0.8, 1.6), x = rand(-ARENA + w + 1.4, ARENA - w - 1.4);
+        if (placed.every(o => Math.abs(o.x - x) > o.w + w + 2.2)){
+          const wall = makeWall(x, nextWallZ + rand(-1, 1), w);
+          placed.push(wall); walls.push(wall); break;
+        }
+      }
+    }
+    nextWallZ += rand(9, 15);
+  }
+  walls = walls.filter(w => !w.gone && w.z - p.z > -3);
+  // backtracking leaves long empty stretches: if there's no cover halfway to the horizon, raise some out of the ground
+  const mid = p.z + EMERGE_AT;
+  if (!walls.some(w => !w.gone && Math.abs(w.z - mid) < 8)){
+    const n = Math.random() < 0.5 ? 2 : 1, placed = [];
+    for (let i = 0; i < n; i++) for (let tries = 0; tries < 8; tries++){
+      const w = rand(0.8, 1.5), x = rand(-ARENA + w + 1.4, ARENA - w - 1.4), z = mid + rand(-1.5, 1.5);
+      if (!placed.every(o => Math.abs(o.x - x) > o.w + w + 2.2)) continue;
+      if (enemies.some(e => Math.abs(e.x - x) < w + 1 && Math.abs(e.z - z) < 1.5)) continue;
+      const wall = makeWall(x, z, w); wall.rise = 0; placed.push(wall); walls.push(wall);
+      for (let k = 0; k < 4; k++) addPart(x + rand(-w, w), z - 0.4, 0.1, '💨', null, 0.8, 0.8);
+      break;
+    }
+  }
+}
+function nadePath(){   // same physics as a real throw → the preview is exactly where it lands
+  const pts = []; let x = p.x, y = NADE_Y0, z = p.z + 0.5, vy = NADE_VY; const st = 0.025;
+  for (let i = 0; i < 200; i++){
+    vy -= GRAV*st; y += vy*st; z += NADE_VZ*st;
+    if (y <= 0){ pts.push({ x, y: 0, z }); break; }
+    if (wallAt(x, z, y)){ pts.push({ x, y, z, wall: true }); break; }
+    pts.push({ x, y, z });
+  }
+  return pts;
+}
+
+// =====================================================================
+// weapon art + helpers
+// =====================================================================
+const iconTxt = t => WEAPONS[t].icon || WEAPONS[t].short;
+const usesHeat = w => w === 'pistol' || w === 'rifle' || w === 'sniper' || w === 'spread';
+// simple vector guns (side view, pointing right)
+const RIFLE_ART = { w: 100, stripe: [22, 15, 36, 3], parts: [
+  ['#1b1f2a', [[0,13],[22,10],[22,27],[3,31]]],             // stock
+  ['#2b3140', [[20,8],[60,8],[60,24],[20,24]]],             // receiver
+  ['#1b1f2a', [[28,24],[37,24],[34,37],[25,37]]],           // grip
+  ['#1b1f2a', [[41,24],[51,24],[55,39],[45,39]]],           // magazine
+  ['#363d50', [[58,10],[82,10],[82,21],[58,21]]],           // handguard
+  ['#2b3140', [[82,13],[95,13],[95,18],[82,18]]],           // barrel
+  ['#1b1f2a', [[94,11],[100,11],[100,20],[94,20]]],         // muzzle
+  ['#2b3140', [[34,3],[48,3],[48,8],[34,8]]],               // sight
+]};
+const PISTOL_ART = { w: 106, stripe: [30, 11, 50, 3], parts: [
+  ['#1b1f2a', [[18,22],[40,22],[34,52],[12,52]]],           // grip (off-screen in akimbo view)
+  ['#1b1f2a', [[40,22],[56,22],[52,32],[42,32]]],           // trigger guard
+  ['#2b3140', [[16,18],[84,18],[84,26],[16,26]]],           // frame
+  ['#363d50', [[14,6],[100,6],[100,19],[14,19]]],           // slide
+  ['#1b1f2a', [[100,9],[106,9],[106,16],[100,16]]],         // muzzle
+  ['#1b1f2a', [[92,2],[97,2],[97,6],[92,6]]],               // front sight
+  ['#1b1f2a', [[18,2],[24,2],[24,6],[18,6]]],               // rear sight
+]};
+const SNIPER_ART = { w: 132, stripe: [24, 16, 36, 3], parts: [
+  ['#1b1f2a', [[0,14],[24,10],[24,28],[2,33]]],             // stock
+  ['#2b3140', [[22,10],[62,10],[62,24],[22,24]]],           // receiver
+  ['#1b1f2a', [[30,24],[39,24],[36,37],[27,37]]],           // grip
+  ['#1b1f2a', [[46,24],[55,24],[56,31],[47,31]]],           // short mag
+  ['#2b3140', [[62,14],[124,14],[124,19],[62,19]]],         // long barrel
+  ['#1b1f2a', [[123,12],[132,12],[132,21],[123,21]]],       // muzzle brake
+  ['#1b1f2a', [[40,7],[44,7],[44,10],[40,10]]],             // scope mounts
+  ['#1b1f2a', [[50,7],[54,7],[54,10],[50,10]]],
+  ['#363d50', [[30,0],[60,0],[60,7],[30,7]]],               // scope
+  ['#7ff6ff', [[59,0],[64,-1],[64,8],[59,7]]],              // lens
+]};
+function drawArt(ctx, art, x, y, len, alpha=1){   // x,y = centre
+  const k = len/art.w;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-art.w/2, -20);
+  ctx.lineJoin = 'round'; ctx.strokeStyle = theme.grid; ctx.lineWidth = 2/k*0.9;
+  for (const [fill, pts] of art.parts){
+    ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = theme.accent; ctx.fillRect(...art.stripe);   // neon stripe in the zone's colour
+  ctx.restore();
+}
+const artSVG = art => `<svg viewBox="-2 -4 ${art.w + 4} 46" width="48" height="20">` + art.parts.map(([f, pts]) =>
+  `<polygon points="${pts.map(q => q.join(',')).join(' ')}" fill="${f}" stroke="#00e5ff" stroke-width="2" stroke-linejoin="round"/>`).join('') +
+  `<rect x="${art.stripe[0]}" y="${art.stripe[1]}" width="${art.stripe[2]}" height="${art.stripe[3]}" fill="#ff3df5"/></svg>`;
+const RIFLE_SVG = artSVG(RIFLE_ART);
+const iconHTML = t => t === 'rifle' ? RIFLE_SVG : WEAPONS[t].icon;
+
+// =====================================================================
+// weapons
+// =====================================================================
+function curWeapon(){ return active === 'special' && special ? special.type : 'pistol'; }
+function toggleWeapon(){
+  if (state !== 'play') return;
+  if (shieldT > 0){ toast('🛡️ SHIELD UP — PISTOL ONLY'); return; }
+  if (!special){ toast(nearestDrop() ? (isTouch ? 'HOLD' : 'press E') + ' to grab it' : 'NO SPECIAL WEAPON'); return; }
+  active = active === 'pistol' ? 'special' : 'pistol';
+  toast(wName(curWeapon()));
+}
+function nearestDrop(){
+  let bestD = null, bd = 1.9;
+  for (const d of drops){ const dist = Math.hypot(d.x - p.x, d.z - p.z); if (dist < bd){ bd = dist; bestD = d; } }
+  return bestD;
+}
+function tryPickup(){
+  const d = nearestDrop();
+  if (!d){ toast('NOTHING TO GRAB'); return; }
+  drops.splice(drops.indexOf(d), 1);
+  if (special && special.type === d.type) special.ammo += d.ammo;
+  else {
+    if (special) drops.push({ type: special.type, ammo: special.ammo, x: p.x, z: p.z + 0.6, t: 0 }); // swap: drop old one
+    special = { type: d.type, ammo: d.ammo };
+  }
+  if (shieldT <= 0) active = 'special';
+  toast('+ ' + wName(d.type));
+}
+function useUp(){   // one unit of the special item spent
+  special.ammo--;
+  if (special.ammo <= 0){
+    const k = WEAPONS[special.type].kind;
+    special = null; active = 'pistol';
+    if (k === 'gun') toast('OUT OF AMMO → 🔫');
+  }
+}
+const gaugeOf = w => gauges[w] || null;
+function otherHeatReady(){   // is the weapon you'd swap to usable right now?
+  if (!special || shieldT > 0) return false;
+  const other = curWeapon() === 'pistol' ? special.type : 'pistol';
+  const og = gaugeOf(other);
+  return !og || !og.over;
+}
+function addHeat(amount){
+  if (buffs.chill > 0) return;
+  const gg = gauges[curWeapon()]; if (!gg) return;
+  gg.h += amount; gg.since = 0;
+  if (gg.h >= 1){
+    gg.h = 1; gg.over = true;
+    const other = otherHeatReady();
+    addPart(p.x, p.z + 2, 1.3, other ? 'OVERHEAT! ⇄ SWAP' : 'OVERHEAT!', '#ff2b2b', 0.9);
+  }
+}
+function fireWeapon(isTap){
+  if (shieldT > 0) active = 'pistol';
+  const w = curWeapon(), mul = dmgMul()*pwrMul(w), fast = cdMul(w), n0 = bullets.length;
+  if (w === 'pistol' || w === 'rifle'){
+    const rifle = w === 'rifle';
+    bullets.push({ x: p.x + (rifle ? rand(-0.06, 0.06) : 0), z: p.z + 0.4, pz: p.z + 0.4, vx: 0, vz: 60, life: 1.4, dmg: 1*mul,
+                   r: rifle ? 0.09 : 0.12, col: buffs.power > 0 ? FX_COLOR.power : rifle ? '#9effa0' : '#ffe14d' });
+    shotsFired++;
+    cd = (rifle ? 0.1 : 0.16)*fast;
+    addHeat((rifle ? HEAT_RIFLE : isTap ? HEAT_TAP : HEAT_AUTO)*fast);
+    if (rifle) useUp();
+  } else if (w === 'sniper'){
+    bullets.push({ x: p.x, z: p.z + 0.4, pz: p.z + 0.4, vx: 0, vz: 140, life: 0.6, dmg: SNIPER_DMG*mul, r: 0.07,
+                   col: '#ffffff', pierce: SNIPER_PIERCE, hits: new Set(), trail: true });
+    shotsFired++; cd = 0.3*fast; shake = Math.max(shake, 10);
+    addHeat(1*fast);                             // base: one shot fills the gauge (cooldown upgrades leave headroom)
+    useUp();
+  } else if (w === 'spread'){
+    for (let i = -2; i <= 2; i++){   // shotgun: 5 full-damage pellets in a tight fan
+      const a = i*SPREAD_STEP;
+      bullets.push({ x: p.x, z: p.z + 0.4, pz: p.z + 0.4, vx: Math.sin(a)*50, vz: Math.cos(a)*50, life: 0.6, dmg: SPREAD_DMG*mul, r: 0.09, col: '#7ff6ff' });
+    }
+    shotsFired += 5;
+    cd = SPREAD_CD*fast; shake = Math.max(shake, 7);
+    addHeat((isTap ? HEAT_TAP : HEAT_AUTO)*fast);   // same heat as a pistol shot
+    useUp();
+  } else if (w === 'grenade'){
+    nades.push({ x: p.x, y: NADE_Y0, z: p.z + 0.5, vy: NADE_VY, vz: NADE_VZ, spin: 0, pwr: mul });
+    cd = 0.8*fast; useUp(); hand = -hand; recoil = 1;
+  } else if (w === 'pulse'){
+    energyPulse(mul); cd = 0.6*fast; useUp();
+  } else if (w === 'shield'){
+    shieldT = SHIELD_TIME; cd = 0.4; useUp(); active = 'pistol';
+    toast('🛡️ SHIELD UP — ' + SHIELD_TIME + 's'); return;
+  } else if (WEAPONS[w].kind === 'pop'){
+    usePop(w); cd = 0.4; useUp(); return;
+  }
+  if (bullets.length > n0){
+    const n1 = bullets.length;
+    fromBarrel(n0);
+    if (w === 'sniper'){   // 🎯 both snipers fire together: the off-hand round is a harmless twin tracer
+      for (let i = n0; i < n1; i++) bullets.push({ ...bullets[i], ghost: true, twin: bullets[i], hits: null });
+      fromBarrel(n1, -hand);
+    }
+  }
+  flash = 0.06; shake = Math.max(shake, 3);
+  hand = -hand; recoil = 1;   // next shot comes from the other gun
+}
+function fromBarrel(from, side = hand){
+  // start new bullets at the firing gun's muzzle (screen edge) and bend them onto the crosshair line
+  const rz0 = 0.6;                                                // side: hand flips after the shot, so `hand` is the firing gun
+  const sx = W/2 + side*Math.min(W*0.3, S*0.42), sy = VH - S*0.1;  // where that muzzle sits on screen
+  const ox = (sx - W/2)*rz0/F, oy = CAMH - (sy - HZ)*rz0/F;       // same point in the world
+  const dc = clamp((CAMH - 1.1)*F/Math.max(1, CY - HZ), 4, 14);    // depth where the shot line crosses the crosshair
+  for (let i = from; i < bullets.length; i++){
+    const b = bullets[i];
+    b.cx = b.x; b.z = b.pz = b.z0 = p.z + rz0; b.ox = ox; b.oy = oy; b.dc = dc;
+    b.x = b.cx + ox; b.y = oy;
+  }
+}
+function energyPulse(mul){
+  parts.push({ ring: true, x: p.x, z: p.z, t: 0.45, life: 0.45, r: PULSE_R, col: '#7ff6ff' });
+  for (let i = 0; i < 10; i++){ const a = i/10*Math.PI; addPart(p.x + Math.cos(a)*3, p.z + Math.sin(a)*3, 0.6, '⚡', null, 0.4, 0.5); }
+  shake = Math.max(shake, 10);
+  for (const e of enemies){
+    if (e.dead || Math.hypot(e.x - p.x, e.z - p.z) > PULSE_R) continue;
+    hurtEnemy(e, PULSE_DMG*mul); if (!e.boss) e.kv = PULSE_PUSH;
+  }
+  for (const s of eshots) if (Math.hypot(s.x - p.x, s.z - p.z) < PULSE_R){ s.life = 0; addPart(s.x, s.z, s.y, '✨', null, 0.25, 0.5); }
+  for (const m of mortars) if (Math.hypot(m.x - p.x, m.z - p.z) < PULSE_R){ m.dead = true; addPart(m.x, m.z, m.y, '✨', null, 0.3, 0.8); }
+}
+function usePop(w){
+  if (w === 'overheal'){
+    p.hp = Math.min(overhealMax(), p.hp + OVERHEAL_AMT);
+    addPart(p.x, p.z + 2, 1.6, '+' + OVERHEAL_AMT + ' 💖', '#ff6bff', 0.9);
+    toast('💖 OVERHEAL!');
+  } else if (w === 'power'){
+    buffs.power = POP_TIME; toast('💪 POWER! 2× DAMAGE');
+  } else if (w === 'chill'){
+    buffs.chill = POP_TIME; for (const k in gauges){ gauges[k].h = 0; gauges[k].over = false; } toast('🧊 CHILL! NO HEAT');
+  }
+}
+
+// =====================================================================
+// combat helpers
+// =====================================================================
+function hurtEnemy(e, dmg, chip = false){
+  if (e.dead) return;
+  if (e.boss && e.power === 'fairy' && !chip){ dmg *= BOSS_POW.fairyArmor; addPart(e.x, e.z - 0.1, 2.2, '🛡️', null, 0.2, 0.5); }   // armoured: pop her clones instead
+  e.hp -= dmg; e.hit = 0.12;
+  addPart(e.x, e.z - 0.1, 1.0, '✨', null, 0.25);
+  if (e.hp > 0) return;
+  e.dead = true; kills++;
+  // coins: the quicker the kills come, the bigger the multiplier
+  combo = timeAlive - lastKill < COMBO_WINDOW ? combo + 1 : 1;
+  lastKill = timeAlive; bestCombo = Math.max(bestCombo, combo);
+  const mult = Math.min(COMBO_MAX, 1 + (combo - 1)*0.5), coins = mode === 'rush' && e.boss ? 0 : Math.round(e.coin*(e.power === 'fairy' ? 1 : mult));   // a clone-fuelled combo doesn't multiply her bounty
+  wallet += coins; score += coins;
+  if (e.cloneOf){   // 🧚‍♀️ a clone pops in a puff of smoke and candy, and chips the Fairy Foe's bar
+    addPart(e.x, e.z, 1.0, '💨', null, 0.5, 1.4);
+    for (let i = 0; i < 4; i++) addPart(e.x + rand(-0.8, 0.8), e.z, rand(0.6, 1.8), ['🍬','🍭','🍬','✨'][i], null, rand(0.6, 0.9), 0.7);
+    if (coins) addPart(e.x, e.z, 2.0, '+' + coins + ' 🪙', '#ffe14d', 0.7);
+    if (!e.cloneOf.dead) hurtEnemy(e.cloneOf, e.cloneOf.max*BOSS_POW.cloneChip, true);
+    return;
+  }
+  addPart(e.x, e.z, 0.8, '💥', null, 0.4);
+  addPart(e.x, e.z, 2.0, '+' + coins + ' 🪙', '#ffe14d', 0.9);
+  if (combo > 1) addPart(e.x, e.z, 2.7, '×' + mult + ' COMBO', '#ff3df5', 0.9);
+  for (let i = 0; i < Math.min(8, 1 + combo); i++) addPart(e.x + rand(-0.7, 0.7), e.z, rand(0.4, 1.6), '🪙', null, rand(0.4, 0.7), 0.3);
+  const r = Math.random(), wChance = WEAPON_DROP[e.e] ?? WEAPON_DROP.default;
+  if (r < wChance){
+    const type = DROP_POOL[Math.floor(Math.random()*DROP_POOL.length)];
+    drops.push({ type, ammo: WEAPONS[type].ammo, x: e.x, z: e.z, t: 0 });
+  } else if (r < wChance + (e.e === '👹' ? 0.3 : 0.08)){
+    pickups.push({ x: e.x, z: e.z, t: 0 });
+  }
+  if (e.boss && e.power === 'split' && e.gen < 2){       // 🦑 KRAKEN splits: 3 smaller, then 2 tiny each
+    const gen = e.gen + 1, n = gen === 1 ? 3 : 2, sc = gen === 1 ? 0.6 : 0.38;
+    const hp = Math.max(2, Math.round(e.rootMax*(gen === 1 ? 0.3 : 0.12)));
+    for (let i = 0; i < n; i++){
+      enemies.push({ e: e.e, name: e.name, power: 'split', boss: true, ai: 'boss', gen, scale: sc, rootMax: e.rootMax,
+        hp, max: hp, x: clamp(e.x + (i - (n - 1)/2)*3*sc, -ARENA + 1, ARENA - 1), z: e.z + rand(-0.5, 0.5),
+        spd: BOSS.spd*(gen === 1 ? 1.5 : 2.2), keep: BOSS.keep*(gen === 1 ? 0.8 : 0.6), coin: Math.round(e.coin*0.15),
+        size: BOSS.size*sc, hitR: BOSS.hitR*sc, wob: 0, hit: 0, kv: 0, fireT: rand(1, 2.5), stompT: 1.5, touchT: 0.5, phase: rand(0, 6) });
+    }
+    for (let i = 0; i < 6; i++) addPart(e.x + rand(-1.5, 1.5), e.z, rand(0.5, 2.5), '💦', null, 0.6, 1);
+    shake = 18; toast(gen === 1 ? e.e + ' THE KRAKEN SPLITS!' : e.e + ' …AND SPLITS AGAIN!');
+    return;
+  }
+  if (e.boss && e.power === 'split' && enemies.some(o => o !== e && !o.dead && o.power === 'split')){
+    addPart(e.x, e.z, 1, '💥', null, 0.5, 1.5); return;   // more pieces left — not beaten yet
+  }
+  if (e.boss && (e.power === 'summon' || e.power === 'fairy'))
+    for (const o of enemies) if ((o.minionOf === e || o.cloneOf === e) && !o.dead){ o.dead = true; addPart(o.x, o.z, 1, '💨', null, 0.6, 1.2); }
+  if (e.boss){
+    for (let i = 0; i < 8; i++) addPart(e.x + rand(-2, 2), e.z + rand(-1, 1), rand(0.5, 3), '💥', null, rand(0.5, 1), 1.5);
+    shake = 30;
+    const type = DROP_POOL[Math.floor(Math.random()*DROP_POOL.length)];
+    drops.push({ type, ammo: WEAPONS[type].ammo, x: e.x - 1, z: e.z, t: 0 });   // guaranteed loot
+    pickups.push({ x: e.x + 1, z: e.z, t: 0 });
+    bossesBeaten++;
+    { const bl = BOSS_LIST.find(x => x.e === e.e); if (bl){ lossTxt = '“' + bl.loss + '”'; lossT = LOSS_TIME; } }   // parting words
+    pendingDomain = true;   // new domain once you leave the shop
+    if (mode === 'rush'){
+      wallet += RUSH_REWARD; score += RUSH_REWARD; addPart(e.x, e.z, 3, '+' + RUSH_REWARD + ' 🪙  +👑', '#ffe14d', 1.4);
+      if (bossesBeaten % BOSS_LIST.length === 0) addPart(e.x, e.z, 5, MEGA + '!', '#ffe14d', 2.2, 1.6);   // loop done: 6 👑 → 1 MEGA👑
+    }
+  }
+}
+function hurtPlayer(dmg, icon='💢', src='❓'){
+  p.hp -= dmg; if (p.hp <= 0) killer = src; hurt = Math.max(hurt, 0.35); shake = Math.max(shake, 12);
+  addPart(p.x, p.z + 1.2, 1.4, icon, null, 0.4);
+}
+function enemyShoot(e){
+  const t = Math.max(0.1, (e.z - p.z) / e.shotSpd);
+  eshots.push({ x: e.x, z: e.z - 0.3, pz: e.z - 0.3, y: 0.9, wdmg: 2,
+    vx: (p.x - e.x)/t, vz: -e.shotSpd, dmg: e.shotDmg, src: e.e + '\'s shot', r: 0.18, life: 5 });
+}
+function fireMortar(e){
+  const T = Math.max(1.2, (e.z - p.z)/MORTAR_VZ), y0 = 1.4;
+  mortars.push({ x: e.x, y: y0, z: e.z - 0.4, vx: 0, vy: (0.5*MORTAR_G*T*T - y0)/T, vz: -MORTAR_VZ, spin: 0 });
+  addPart(e.x, e.z - 0.4, 1.6, '💨', null, 0.4, 0.6);
+}
+function fireballBoom(s, z){   // 🐲's fireball hitting cover: wrecks bricks, splashes you if close
+  const P = BOSS_POW;
+  addPart(s.x, z, s.y, '💥', null, 0.6, 2.6);
+  parts.push({ ring: true, x: s.x, z, t: 0.45, life: 0.45, r: P.fbSplashR, col: '#ff6a00' });
+  blastWalls(s.x, z, P.fbSplashR, 5);
+  shake = Math.max(shake, 14);
+  const d = Math.hypot(p.x - s.x, p.z - z);
+  if (d < P.fbSplashR) hurtPlayer(P.fbSplash*(1 - d/P.fbSplashR)*(shieldT > 0 ? SHIELD_TAKE : 1), '🔥', s.src);
+}
+function mortarBlast(m){
+  const R = m.r || MORTAR_R;
+  addPart(m.x, m.z, 0, '💥', null, 0.5, 2.2);
+  parts.push({ ring: true, x: m.x, z: m.z, t: 0.4, life: 0.4, r: R, col: '#ff3b3b' });
+  blastWalls(m.x, m.z, R, m.wall || MORTAR_WALL_DMG);   // wrecks your cover
+  const d = Math.hypot(p.x - m.x, p.z - m.z);
+  if (d < R){
+    let dmg = (m.dmg || MORTAR_DMG)*(1 - d/R) + 4;
+    if (shieldT > 0){ dmg *= SHIELD_TAKE; shieldHit = 0.25; }
+    hurtPlayer(dmg, shieldT > 0 ? '🛡️' : '🔥', m.src || '👹\'s mortar');
+  }
+  if (Math.abs(m.z - p.z) < 12) shake = Math.max(shake, 10);
+}
+function explode(x, z, mul = 1){
+  addPart(x, z, 0, '💥', null, 0.6, 3);
+  parts.push({ ring: true, x, z, t: 0.45, life: 0.45, r: BLAST_R, col: '#ffae00' });
+  shake = Math.max(shake, 22);
+  for (const e of enemies){ if (Math.hypot(e.x - x, e.z - z) < BLAST_R) hurtEnemy(e, BLAST_DMG*mul); }
+  blastWalls(x, z, BLAST_R, WALL_BLAST_DMG);
+  const d = Math.hypot(p.x - x, p.z - z);
+  if (d < BLAST_R){ hurtPlayer(BLAST_SELF*(1 - d/BLAST_R) + 5, '🔥', 'your own 💣'); hurt = 0.6; }
+}
+
+// =====================================================================
+// enemy AI
+// =====================================================================
+function bossVolley(e){   // a fan of shots aimed at you — duck behind cover
+  const t = Math.max(0.3, (e.z - p.z)/14), base = (p.x - e.x)/t, n = e.gen ? 3 : BOSS.volleyN;
+  for (let i = 0; i < n; i++){
+    const off = (i - (n - 1)/2)*1.3;
+    eshots.push({ x: e.x, z: e.z - 1, pz: e.z - 1, y: 1.0, wdmg: 3, vx: base + off, vz: -14,
+                  dmg: Math.round(BOSS.volleyDmg*(e.gen ? 0.7 : 1)), src: e.e + ' ' + e.name, r: 0.3*(e.gen ? 0.8 : 1), life: 5 });
+  }
+  addPart(e.x, e.z - 1, 2, '💢', null, 0.4, 1.2);
+}
+function bossStomp(e){   // ground slam: hurts and shoves you back if you're close
+  const sc = e.scale || 1, R2 = (BOSS.stompR + 1)*Math.max(0.5, sc);
+  parts.push({ ring: true, x: e.x, z: e.z, t: 0.5, life: 0.5, r: R2, col: '#ff2b2b' });
+  addPart(e.x, e.z - 1, 0.2, '💥', null, 0.5, 2.5*sc);
+  shake = Math.max(shake, 22*sc);
+  if (Math.hypot(p.x - e.x, p.z - e.z) < R2){
+    hurtPlayer(BOSS.stompDmg*Math.max(0.5, sc)*(shieldT > 0 ? SHIELD_TAKE : 1), '💫', e.e + ' ' + e.name + '\'s slam');
+    if (!wallAt(p.x, p.z - 2.5, 0, 0.45)) p.z -= 2.5;
+  }
+}
+function aiBoss(e, dt){
+  const rz = e.z - p.z, sc = e.scale || 1, keep = e.keep || BOSS.keep;
+  if (e.power === 'heli'){   // 🚁 flies ahead of you, matching your pace, and bombs your path
+    e.z += (p.z + BOSS_POW.heliKeep - e.z)*Math.min(1, dt*1.4);
+    e.x += (clamp(p.x + Math.sin(timeAlive*0.9)*3, -ARENA + 2, ARENA - 2) - e.x)*Math.min(1, dt*0.8);
+    bossPower(e, dt, rz);
+    return;
+  }
+  // --- movement
+  if (e.charging > 0){                                    // 👺 mid-charge: straight at you
+    e.charging -= dt;
+    e.z -= e.spd*7*atkMul()*dt; e.x += clamp(p.x - e.x, -1, 1)*e.spd*1.5*dt;
+    if (rz < 1.6 || e.charging <= 0){ e.charging = 0; e.retreat = 2.2; }
+  } else if (!(e.windup > 0)){
+    if (e.retreat > 0){ e.retreat -= dt; if (rz < keep) e.z += e.spd*2.5*dt; }
+    else if (rz > keep + 1) e.z -= e.spd*dt;             // close in
+    else if (rz < keep - 4) e.z += e.spd*0.6*dt;          // back off if you push in
+    e.x += Math.sin(timeAlive*0.7 + (e.phase || 0))*e.spd*1.6*dt + clamp(p.x - e.x, -1, 1)*0.6*dt;   // sway
+  }
+  e.x = clamp(e.x, -ARENA + 1.6*sc, ARENA - 1.6*sc);
+  const w = wallAt(e.x, e.z - 0.6, 0, e.hitR); if (w) crushWall(w, e.x, e.hitR, 15*dt);   // crushes cover it walks into
+  // --- signature power
+  if (rz < 40) bossPower(e, dt, rz);
+  // --- slam + contact (everyone)
+  e.stompT -= dt;
+  if (rz < (BOSS.stompR + 1.5)*Math.max(0.5, sc) && e.stompT <= 0){ bossStomp(e); e.stompT = BOSS.stompEvery; }
+  e.touchT -= dt;
+  if (rz < 1.8 && rz > -1 && Math.abs(p.x - e.x) < e.hitR + 0.4 && e.touchT <= 0){
+    hurtPlayer(BOSS.contactDmg*Math.max(0.4, sc)*(shieldT > 0 ? SHIELD_TAKE : 1), '💢', e.e + ' ' + e.name);
+    if (!wallAt(p.x, p.z - 3, 0, 0.45)) p.z -= 3;
+    e.touchT = 1;
+    if (e.charging > 0){ e.charging = 0; e.retreat = 2.2; }
+  }
+}
+function fireBreath(e, dt){   // a sweeping stream of fireballs across your position
+  const P = BOSS_POW;
+  if (e.breath > 0){
+    e.breath -= dt; e.breathEmit -= dt;
+    if (e.breathEmit <= 0){
+      e.breathEmit = 0.09;
+      const k = 1 - e.breath/P.breathTime, tx = p.x + e.breathDir*(-4.5 + 9*k);
+      const t = Math.max(0.3, (e.z - p.z)/13);
+      eshots.push({ x: e.x, z: e.z - 1, pz: e.z - 1, y: 1.0, wdmg: 2, vx: (tx - e.x)/t, vz: -13, dmg: P.breathDmg,
+                    src: e.e + ' ' + e.name + '\'s fire', r: 0.26, life: 5, col: '#ffa41f', glow: '#ff4d00' });
+    }
+  } else {
+    e.fireT -= dt;
+    if (e.fireT <= 0){ e.breath = P.breathTime; e.breathEmit = 0; e.breathDir = Math.random() < 0.5 ? -1 : 1; e.fireT = P.breathEvery*rand(0.9, 1.1); addPart(e.x, e.z - 1, 2.4, '🔥', null, 0.6, 1.4); }
+  }
+}
+function resetClone(e){   // a clone that got you (or got past you) flits back to the far end and starts again
+  addPart(e.x, e.z, 1, '✨', null, 0.4, 1);
+  e.z = p.z + rand(32, 42); e.x = rand(-ARENA + 1, ARENA - 1); e.kv = 0;
+  addPart(e.x, e.z, 1, '✨', null, 0.5, 1.2);
+}
+function poofClone(e){ e.dead = true; addPart(e.x, e.z, 1, '💨', null, 0.5, 1.2); }   // got you: gone, no chip
+function aiClone(e, dt){   // 🧚‍♀️ clones: charge straight at you, swaying side to side; they fly over cover
+  const P = BOSS_POW;
+  e.hit -= dt;
+  if (e.kv > 0){ e.z += e.kv*dt; e.kv = Math.max(0, e.kv - dt*25); }
+  e.z -= e.spd*dt;
+  const close = clamp(1 - (e.z - p.z - 2)/10, 0, 1);   // sway wide far out, lock on as it closes in
+  e.x += Math.cos(timeAlive*3 + e.phase)*P.cloneSway*(1 - close*0.8)*dt + clamp(p.x - e.x, -1, 1)*(1.2 + close*5)*dt;
+  e.x = clamp(e.x, -ARENA + 0.6, ARENA - 0.6);
+  const rz = e.z - p.z, dx = p.x - e.x;
+  if (shieldT > 0 && rz < SHIELD_DIST + 0.6 && rz > -0.3 && Math.abs(dx) < SHIELD_HALF + 0.4){
+    hurtPlayer(P.cloneDmg*SHIELD_TAKE, '🛡️', e.e + ' FAIRY FOE'); shieldHit = 0.25; poofClone(e); return;
+  }
+  if (rz < 0.8 && rz > -0.5 && Math.abs(dx) < 1.0){ hurtPlayer(P.cloneDmg, '💢', e.e + ' FAIRY FOE'); poofClone(e); return; }
+  if (rz < -1.5) resetClone(e);
+}
+function bossPower(e, dt, rz){
+  const P = BOSS_POW;
+  const volley = () => { e.fireT -= dt; if (e.fireT <= 0){ bossVolley(e); e.fireT = BOSS.volleyEvery*rand(0.85, 1.15); } };
+  if (e.power === 'charge'){                              // 👺 FIRE & FURY: fire breath + berserker charge
+    if (!(e.windup > 0) && !(e.charging > 0)) fireBreath(e, dt);
+    if (e.windup > 0){ e.windup -= dt; if (e.windup <= 0){ e.charging = P.chargeTime; shake = Math.max(shake, 10); } }
+    else if (!(e.charging > 0) && !(e.retreat > 0) && !(e.breath > 0)){
+      e.chargeT -= dt;
+      if (e.chargeT <= 0 && rz > 6){ e.windup = P.chargeWind; e.chargeT = rand(...P.chargeEvery); toast('👺 CHARGE!'); addPart(e.x, e.z - 1, 3, '💢', null, 0.8, 1.6); }
+    }
+  } else if (e.power === 'fireball'){                     // 🐲 MEGA FIREBALL: wind up, then one huge slow shot
+    if (e.fbWind > 0){
+      e.fbWind -= dt;
+      if (e.fbWind <= 0){
+        const t = Math.max(0.3, (e.z - p.z)/P.fbSpd);
+        eshots.push({ x: e.x, z: e.z - 1.2, pz: e.z - 1.2, y: 1.0, wdmg: 0, vx: (p.x - e.x)/t, vz: -P.fbSpd, dmg: P.fbDmg,
+                      src: e.e + ' ' + e.name + '\'s fireball', r: P.fbR, life: 8, col: '#ff8a00', glow: '#ff2b00', emoji: '🔥', fireball: true });
+        shake = Math.max(shake, 8);
+      }
+    } else {
+      e.fireT -= dt;
+      if (e.fireT <= 0){ e.fbWind = P.fbWind; e.fireT = P.fbEvery*rand(0.9, 1.1); addPart(e.x, e.z - 1, 2.6, '🔥', null, P.fbWind, 1.6); }
+    }
+  } else if (e.power === 'summon'){                       // 👽 SUMMONER
+    volley();
+    e.sumT -= dt;
+    const mine = enemies.filter(o => o.minionOf === e && !o.dead).length;
+    if (e.sumT <= 0 && mine < P.summonMax){
+      e.sumT = P.summonEvery;
+      for (let i = 0; i < Math.min(2, P.summonMax - mine); i++){
+        const t = TYPES[0], hp = P.minionHp, x = clamp(e.x + (i ? 2 : -2), -ARENA + 1, ARENA - 1);
+        enemies.push({ ...t, hp, max: hp, x, z: e.z - 1.5, wob: rand(0, 6), hit: 0, kv: 0, fireT: rand(1, 2.5), coin: 3, minionOf: e, lane: rand(-LANE_SPREAD, LANE_SPREAD) });
+        addPart(x, e.z - 1.5, 1, '✨', null, 0.6, 1.5);
+      }
+    }
+  } else if (e.power === 'sniper'){                       // 🤖 SNIPER: laser, lock, one heavy shot
+    if (e.aim > 0){
+      e.aim -= dt;
+      if (e.aim > P.lockTime) e.tx += (p.x - e.tx)*Math.min(1, dt*6);   // tracks you… then locks
+      if (e.aim <= 0){
+        const t = Math.max(0.2, (e.z - p.z)/P.snipeSpd);
+        eshots.push({ x: e.x, z: e.z - 1, pz: e.z - 1, y: 1.0, wdmg: 3, vx: (e.tx - e.x)/t, vz: -P.snipeSpd, dmg: P.snipeDmg,
+                      src: e.e + ' ' + e.name + '\'s railgun', r: 0.2, life: 3, col: '#ffffff', glow: '#ff2b2b', trail: true });
+        shake = Math.max(shake, 6); addPart(e.x, e.z - 1, 2.2, '💥', null, 0.3, 1.2);
+      }
+    } else {
+      e.fireT -= dt;
+      if (e.fireT <= 0){ e.aim = P.aimTime; e.tx = p.x; e.fireT = P.snipeEvery*rand(0.9, 1.1); }
+    }
+  } else if (e.power === 'fairy'){                        // 🧚‍♀️ CLONE SWARM: no shots, just clones
+    e.sumT -= dt;
+    if (e.sumT <= 0 && enemies.filter(o => o.cloneOf === e && !o.dead).length < P.cloneMax){
+      e.sumT = P.cloneEvery;
+      enemies.push({ e: e.e, ai: 'clone', cloneOf: e, hp: P.cloneHp, max: P.cloneHp, x: e.x + rand(-2, 2), z: e.z - 1, spd: P.cloneSpd*atkMul()*rand(0.85, 1.15),
+                     size: 1.2, hitR: 0.6, wob: rand(0, 6), hit: 0, kv: 0, phase: rand(0, 6), coin: mode === 'rush' ? 0 : P.cloneCoin, fire: 0 });
+      addPart(e.x, e.z - 1, 1.5, '✨', null, 0.5, 1.4);
+    }
+  } else if (e.power === 'heli'){                         // 🚁 AIR RAID: bombs dropped where you're about to be
+    e.fireT -= dt;
+    if (e.fireT <= 0){
+      e.fireT = P.bombEvery*rand(0.8, 1.2);
+      const T = P.bombT, x0 = e.x, y0 = (e.fly || 0) + 1, z0 = e.z - 1;
+      const tz = p.z + P.forward*T + rand(-0.5, 1.5), tx = clamp(p.x + rand(-1.2, 1.2), -ARENA + 0.6, ARENA - 0.6);   // where you'll be when it lands
+      mortars.push({ x: x0, y: y0, z: z0, vx: (tx - x0)/T, vy: (0.5*MORTAR_G*T*T - y0)/T, vz: (tz - z0)/T, spin: 0,
+                     straight: true, r: P.bombR, dmg: P.bombDmg, wall: 4, emoji: '💣', src: e.e + ' ' + e.name + '\'s bomb' });
+    }
+  } else volley();                                         // 🐙 (and anything else): the 5-shot fan
+}
+function spreadOut(dt){   // crowded enemies drift apart sideways (bosses and 👹 in cover are left alone)
+  const free = enemies.filter(e => !e.dead && !e.boss && !e.home);
+  for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++){
+    const a = free[i], b = free[j], dx = b.x - a.x, dz = b.z - a.z;
+    if (Math.abs(dz) > SEP_Z || Math.abs(dx) > SEP_X) continue;
+    const dir = dx !== 0 ? Math.sign(dx) : (i % 2 ? 1 : -1);
+    const push = (SEP_X - Math.abs(dx))*SEP_PUSH*dt*dir*(1 - Math.abs(dz)/SEP_Z*0.5);
+    nudge(a, -push); nudge(b, push);
+  }
+}
+function nudge(e, d){
+  const nx = clamp(e.x + d, -ARENA + 0.6, ARENA - 0.6);
+  if (e.ai === 'ghost' || !wallAt(nx, e.z, 0, 0.5)) e.x = nx;
+}
+function respawnAhead(e){   // ran past it? it reappears further down the corridor
+  let ex = rand(-ARENA + 1, ARENA - 1), ez = p.z + rand(35, 50);
+  while (wallAt(ex, ez, 0, 0.7)) ez += 1.5;
+  e.x = ex; e.z = ez; e.kv = 0; e.hit = 0;
+  e.home = null; e.mode = undefined; e.fired = false;
+  if (e.fire) e.fireT = rand(1, e.fire + 1);
+  addPart(ex, ez, 1.0, '🌀', null, 0.7, 1.2);
+}
+function pickCover(e){   // a wall between this 👹 and the player that it can tuck behind
+  let bestW = null, bd = 1e9;
+  for (const w of walls){
+    if (w.gone || w.z - p.z < 7 || w.z - p.z > MORTAR_RANGE - 3) continue;   // only cover within lobbing range
+    const dz = e.z - w.z;
+    if (dz < 0.8 || dz > 14 || Math.abs(w.x - e.x) > 7) continue;
+    const d = dz + Math.abs(w.x - e.x)*0.5;
+    if (d < bd){ bd = d; bestW = w; }
+  }
+  return bestW;
+}
+function aiMortar(e, dt){   // returns true while it is using cover (handles its own movement)
+  if (e.home && e.z - p.z > MORTAR_RANGE + 1){ e.home = null; e.mode = 'advance'; }   // you backed off: leave cover and close in
+  if (!e.home || e.home.gone || e.home.z - p.z < 5){
+    e.home = pickCover(e); e.mode = 'hide'; e.modeT = rand(2.5, 4);
+  }
+  const w = e.home;
+  if (!w) return false;
+  const hz = w.z + w.d + 1.1;
+  const tx = e.mode === 'peek' ? w.x + e.side*(w.w + 0.9) : w.x;
+  const mx = tx - e.x, mz = hz - e.z, md = Math.hypot(mx, mz);
+  if (md > 0.15){ const st = Math.min(md, e.spd*1.4*dt); e.x += mx/md*st; e.z += mz/md*st; }
+  e.modeT -= dt;
+  if (e.mode === 'hide' && e.modeT <= 0 && mortars.length < mortarCap()){
+    e.mode = 'peek'; e.side = p.x >= w.x ? 1 : -1; e.modeT = 3; e.fired = false;   // up to 3s to step out
+  } else if (e.mode === 'peek'){
+    if (md < 0.35 && !e.fired && e.z - p.z <= MORTAR_RANGE){ fireMortar(e); e.fired = true; e.modeT = MORTAR_LINGER; }
+    if (e.modeT <= 0){ e.mode = 'hide'; e.modeT = rand(...MORTAR_HIDE)/(1 + wave*0.03); }
+  }
+  return true;
+}
+
+// =====================================================================
+// update
+// =====================================================================
+function update(dt){
+  if (paused || shopOpen) return;   // everything (incl. timers) frozen
+  if (introT > 0){ introT -= dt; if (introT <= 0) endIntro(); return; }   // frozen behind the boss card
+  if (lossT > 0) lossT -= dt;
+  if (msgT > 0) msgT -= dt;
+  if (toastT > 0) toastT -= dt;
+  if (themeFlash > 0) themeFlash = Math.max(0, themeFlash - dt*1.5);
+  if (state === 'won'){ deadT += dt; for (const q of parts){ q.t -= dt; if (!q.ring) q.y += dt*0.8; } parts = parts.filter(q => q.t > 0); return; }
+  if (state === 'over'){   // camera keels over; particles finish
+    deadT += dt;
+    const e2 = Math.min(1, dt*3);
+    tilt += (0.55 - tilt)*e2; lean += (-1.4 - lean)*e2; moveAmt += (0 - moveAmt)*e2;
+    for (const q of parts) q.t -= dt;
+    parts = parts.filter(q => q.t > 0);
+    return;
+  }
+  if (state !== 'play') return;
+
+  // --- movement (keyboard + joystick)
+  let side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
+  let fwd  = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + joy.y;
+  const mag = Math.hypot(side, fwd);
+  if (mag > 1){ side /= mag; fwd /= mag; }
+  const amt = Math.min(1, mag), moving = amt > 0.05;
+  const PR = 0.45;
+  const spd = moveSpeed();
+  const nx = clamp(p.x + side*spd*dt, -ARENA + 0.6, ARENA - 0.6);
+  if (!wallAt(nx, p.z, 0, PR)) p.x = nx;
+  const raid = enemies.some(e => e.power === 'heli' && !e.dead);   // 🚁 AIR RAID: you can't stop or back up
+  const nz = p.z + (raid ? Math.max(fwd*spd + BOSS_POW.forward, BOSS_POW.minForward) : fwd*spd)*dt;
+  if (!wallAt(p.x, nz, 0, PR)) p.z = nz;
+  genWalls();
+  if (moving) bob += dt*10*(0.4 + 0.6*amt);
+  const ease = Math.min(1, dt*8);
+  tilt += (side*0.06 - tilt)*ease;
+  lean += (fwd - lean)*ease;
+  moveAmt += ((moving ? amt : 0) - moveAmt)*ease;
+
+  // --- buffs / shield / overheal
+  buffs.power = Math.max(0, buffs.power - dt);
+  buffs.chill = Math.max(0, buffs.chill - dt);
+  if (shieldT > 0){ shieldT -= dt; if (shieldT <= 0){ shieldT = 0; toast('🛡️ SHIELD DOWN'); } }
+  shieldHit -= dt;
+  if (p.hp > p.maxHp) p.hp = Math.max(p.maxHp, p.hp - OVERHEAL_DECAY*dt);
+
+  // --- firing + heat
+  cd -= dt; flash -= dt; hurt -= dt; recoil = Math.max(0, recoil - dt*8); shake = Math.max(0, shake - dt*30);
+  const heatGun = usesHeat(curWeapon());
+  for (const k in gauges){   // every gauge cools; a holstered weapon cools right away (no firing delay)
+    const gg = gauges[k]; gg.since += dt;
+    if (gg.over){ gg.h -= COOL_RATE_LOCKED*dt; if (gg.h <= 0){ gg.h = 0; gg.over = false; } }
+    else if (gg.since > COOL_DELAY || k !== curWeapon()) gg.h = Math.max(0, gg.h - COOL_RATE*dt);
+  }
+  const curG = gaugeOf(curWeapon()), overheated = !!(curG && curG.over);
+  const wantAuto = keys.Shift, wantTap = tapQueued;
+  if ((wantAuto || wantTap) && cd <= 0){
+    tapQueued = false;
+    if (!overheated) fireWeapon(wantTap && !wantAuto);
+  }
+  if (overheated) tapQueued = false;
+
+  // --- spawning / waves / shop
+  if (clearT > 0){
+    clearT -= dt;
+    if (clearT <= 0){ clearT = 0; openShop(); return; }
+  } else if (toSpawn > 0){
+    spawnT -= dt;
+    if (spawnT <= 0){
+      const pool = TYPES.slice(0, Math.min(TYPES.length, wave));
+      const t = pool[Math.floor(Math.random()*pool.length)];
+      let ex = rand(-ARENA+1, ARENA-1), ez = p.z + rand(40, 55);
+      while (wallAt(ex, ez, 0, 0.7)) ez += 1.5;
+      const hp = enemyHP(t.hp);
+      enemies.push({ ...t, hp, x: ex, z: ez, max: hp, wob: rand(0, 6), hit: 0, kv: 0, lane: rand(-LANE_SPREAD, LANE_SPREAD),
+                     fireT: t.fire ? rand(1, t.fire + 1) : 0 });
+      toSpawn--; spawnT = Math.max(0.35, 1.5 - wave*0.1);
+    }
+  } else if (enemies.length === 0 && mortars.length === 0){
+    const bonus = mode === 'rush' ? 0 : wave*WAVE_BONUS;
+    wallet += bonus; score += bonus;
+    msg = wave % BOSS_EVERY === 0 ? '👑 BOSS DOWN!' : '✅ WAVE ' + wave + ' CLEAR'; msgT = 1.5;
+    toast(wave % BOSS_EVERY === 0 ? '👑 BOSS DOWN · +' + (mode === 'rush' ? RUSH_REWARD : bonus) + ' 🪙' : '+' + bonus + ' 🪙 WAVE BONUS');
+    if (mode === 'rush' && bossesBeaten % BOSS_LIST.length === 0){
+      msg = '🔁 LOOP ' + (rushLoop() + 1) + ' CLEAR!'; msgT = 2.5;
+      toast(MEGA_COST + ' 👑 → 1 ' + MEGA + '  ·  next loop: attacks +' + Math.round(RUSH_LOOP_SPD*100) + '%');
+    }
+    clearT = SHOP_DELAY;
+  }
+
+  // --- player bullets
+  for (const b of bullets){
+    b.pz = b.z; b.z += b.vz*dt; b.life -= dt;
+    if (b.cx !== undefined){   // converge from the barrel onto the aim line
+      b.cx += b.vx*dt;
+      const k = Math.max(0, 1 - (b.z - b.z0)/b.dc);
+      b.x = b.cx + b.ox*k; b.y = 1.1 + (b.oy - 1.1)*k;
+    } else b.x += b.vx*dt;
+    if (Math.abs(b.x) > ARENA) b.life = 0;
+    if (b.ghost){ if (b.twin.life <= 0) b.life = 0; continue; }   // cosmetic: lives and dies with its twin
+    const bk = segBrick(b.x, b.pz, b.z, b.y ?? 1.1);
+    if (bk){ b.life = 0; damageBrick(bk.w, bk.r, bk.c, b.dmg); addPart(b.x, bk.w.z - bk.w.d - 0.1, b.y ?? 1.1, '✨', null, 0.2); continue; }
+    for (const e of enemies){
+      if (e.dead || Math.abs(b.x - e.x) >= (e.hitR || 0.75) || b.pz > e.z + 0.3 || b.z < e.z - 0.5) continue;
+      if (b.pierce){   // sniper rounds go through several enemies
+        if (b.hits.has(e)) continue;
+        b.hits.add(e); shotsHit++; hurtEnemy(e, b.dmg);
+        if (--b.pierce <= 0){ b.life = 0; break; }
+      } else { shotsHit++; hurtEnemy(e, b.dmg); b.life = 0; break; }
+    }
+  }
+  bullets = bullets.filter(b => b.life > 0);
+
+  // --- enemies
+  for (const e of enemies){
+    if (e.dead) continue;
+    e.hit -= dt; e.wob += dt*3;
+    if (e.boss){
+      const ne = eshots.length, nm = mortars.length;
+      aiBoss(e, dt);
+      for (let i = ne; i < eshots.length; i++) eshots[i].tm = atkMul();    // later loops: boss attacks fly faster
+      for (let i = nm; i < mortars.length; i++) mortars[i].tm = atkMul();
+      if (e.z - p.z < -3) respawnAhead(e); continue;
+    }
+    if (e.ai === 'clone'){ aiClone(e, dt); continue; }
+    if (e.kv > 0){ e.z += e.kv*dt; e.kv = Math.max(0, e.kv - dt*25); }   // knockback (pulse / shield)
+    let steer = true;
+    if (e.ai === 'ghost'){             // 👻 drifts straight through walls, eroding them
+      e.z -= e.spd*dt;
+      const inside = wallAt(e.x, e.z, 0, 0.1);
+      e.phasing = !!inside;
+      if (inside) crushWall(inside, e.x, 0.4, GHOST_WALL_DPS*dt);
+    } else if (e.ai === 'mortar' && aiMortar(e, dt)){
+      steer = false;
+    } else {                           // 👾 💀 (and 👹 with no cover): walk, going around walls
+      const blk = wallAt(e.x, e.z - e.spd*dt - 0.4, 0, 0.55);
+      if (blk){ e.x += (e.x < blk.x ? -1 : 1)*e.spd*1.2*dt; steer = false; }
+      else e.z -= e.spd*dt;
+    }
+    const rz = e.z - p.z, dx = p.x - e.x;
+    if (steer){
+      const home = rz < 12 ? 2.2 : 0.6;
+      const tx = clamp(p.x + (e.lane || 0)*clamp((rz - 3)/8, 0, 1), -ARENA + 1, ARENA - 1);   // own lane until close
+      const hdx = tx - e.x;
+      const hx = e.x + Math.sign(hdx)*Math.min(Math.abs(hdx), e.spd*home*0.3*dt) + Math.sin(e.wob)*dt*1.2;
+      if (e.ai === 'ghost' || !wallAt(hx, e.z - 0.4, 0, 0.55)) e.x = hx;
+    }
+    e.x = clamp(e.x, -ARENA + 0.6, ARENA - 0.6);
+    // ranged attacks
+    if (e.ai === 'standard' && rz > 4 && rz < 38){
+      e.fireT -= dt;
+      if (e.fireT <= 0){ enemyShoot(e); e.fireT = e.fire*rand(0.7, 1.3)/(1 + wave*0.06); }
+    }
+    if (e.ai === 'mortar' && !e.home && rz > 6 && rz < MORTAR_RANGE){   // out in the open: lob on a timer (in range only)
+      e.fireT -= dt;
+      if (e.fireT <= 0 && mortars.length < mortarCap()){ fireMortar(e); e.fireT = e.fire*rand(0.8, 1.2)/(1 + wave*0.03); }
+    }
+    // shield: shoves enemies back, you take a fraction of the hit
+    if (e.shCD > 0) e.shCD -= dt;
+    if (shieldT > 0 && rz < SHIELD_DIST + 0.6 && rz > -0.3 && Math.abs(dx) < SHIELD_HALF + 0.4){
+      e.kv = 10;
+      if (!(e.shCD > 0)){ hurtPlayer((8 + e.max*3)*SHIELD_TAKE, '🛡️', e.e); e.shCD = 0.6; shieldHit = 0.25; }
+      continue;
+    }
+    if (rz < 0.8 && rz > -0.5 && Math.abs(dx) < 1.3){ e.dead = true; hurtPlayer(8 + e.max*3, '💢', e.e); }
+    if (rz < -1.5) respawnAhead(e);
+  }
+  spreadOut(dt);
+  enemies = enemies.filter(e => !e.dead);
+
+  // --- enemy shots
+  for (const s of eshots){
+    const sdt = dt*(s.tm || 1);
+    s.pz = s.z; s.z += s.vz*sdt; s.x += s.vx*sdt; s.life -= sdt;
+    const sk = segBrick(s.x, s.pz, s.z, s.y);
+    if (sk){
+      s.life = 0;
+      if (s.fireball){ fireballBoom(s, sk.w.z + sk.w.d); continue; }
+      damageBrick(sk.w, sk.r, sk.c, s.wdmg); addPart(s.x, sk.w.z + sk.w.d + 0.1, s.y, '💥', null, 0.25, 0.4); continue;
+    }
+    if (shieldT > 0){
+      const line = p.z + SHIELD_DIST;
+      if (s.pz >= line && s.z < line && Math.abs(s.x - p.x) < SHIELD_HALF){
+        s.life = 0; shieldHit = 0.25; addPart(s.x, line + 0.05, s.y, '✨', null, 0.25, 0.5);
+        hurtPlayer(s.dmg*SHIELD_TAKE, '🛡️', s.src); continue;
+      }
+    }
+    const line = p.z + 0.2;
+    if (s.pz >= line && s.z < line && Math.abs(s.x - p.x) < PLAYER_HIT_W + s.r*0.5){
+      hurtPlayer(s.dmg, s.fireball ? '🔥' : '💢', s.src); s.life = 0;
+      if (s.fireball){ shake = Math.max(shake, 18); addPart(p.x, p.z + 1.2, 1, '💥', null, 0.5, 2); }
+    }
+    if (s.z < p.z - 3) s.life = 0;
+  }
+  eshots = eshots.filter(s => s.life > 0);
+
+  // --- 👹 mortars: arc over cover, slowly turn toward you
+  for (const m of mortars){
+    if (m.dead) continue;
+    const dt0 = dt; { const dt = dt0*(m.tm || 1);
+    m.vy -= MORTAR_G*dt; m.y += m.vy*dt; m.z += m.vz*dt; m.spin += dt*5;
+    if (!m.straight){   // 👹 mortars steer slowly toward you; 🚁 bombs fall straight
+      const tl = Math.max(0.25, (m.z - p.z)/MORTAR_VZ);
+      const want = clamp((p.x - m.x)/tl, -3, 3);
+      m.vx += clamp(want - m.vx, -MORTAR_TURN*dt, MORTAR_TURN*dt);
+    }
+    m.x += m.vx*dt;
+    }
+    if (m.y <= 0 || wallAt(m.x, m.z, m.y)){ m.dead = true; mortarBlast(m); }
+  }
+  mortars = mortars.filter(m => !m.dead);
+
+  // --- grenades (impact: ground, wall, or enemy)
+  for (const n of nades){
+    n.vy -= GRAV*dt; n.y += n.vy*dt; n.z += n.vz*dt; n.spin += dt*12;
+    const hitEnemy = enemies.some(e => !e.dead && Math.abs(e.x - n.x) < (e.hitR || 0.7) && Math.abs(e.z - n.z) < 0.7 && n.y < (e.boss ? 4 : 1.6));
+    if (n.y <= 0 || wallAt(n.x, n.z, n.y) || hitEnemy){ n.dead = true; explode(n.x, n.z, n.pwr || 1); }
+  }
+  nades = nades.filter(n => !n.dead);
+
+  // --- pickups
+  for (const k of pickups){
+    k.t += dt;
+    if (Math.abs(k.x - p.x) < 1 && Math.abs(k.z - p.z) < 1.2){
+      p.hp = Math.max(p.hp, Math.min(p.maxHp, p.hp + HEART_HP)); k.t = -1;
+      addPart(p.x, p.z + 2, 1.6, '+' + HEART_HP + ' ❤️', '#ff6b8a', 0.8);
+    }
+  }
+  pickups = pickups.filter(k => k.t >= 0 && k.z - p.z > -2);
+  for (const w of walls){
+    if (w.rise < 1) w.rise = Math.min(1, w.rise + dt*1.1);   // emerging cover grinds up out of the floor
+    for (const row of w.bricks) for (const b of row) if (b) b.hit -= dt;
+  }
+  for (const d of drops){
+    if (clearT <= 0) d.t += dt;   // drop timers frozen while a wave is wrapping up
+    if (special && special.type === d.type && Math.hypot(d.x - p.x, d.z - p.z) < 1.1){   // walk over = more ammo
+      special.ammo += d.ammo; d.gone = true;
+      addPart(p.x, p.z + 2, 1.6, '+' + d.ammo + ' ' + iconTxt(d.type), '#ffe14d', 0.8);
+    }
+  }
+  drops = drops.filter(d => !d.gone && d.t < DROP_LIFE && d.z - p.z > -4);
+
+  // --- particles
+  for (const q of parts){ q.t -= dt; if (!q.ring) q.y += dt*0.8; }
+  parts = parts.filter(q => q.t > 0);
+
+  timeAlive += dt;
+  if (p.hp <= 0){
+    p.hp = 0; state = 'over'; deadT = 0;
+    if (mode === 'rush'){ newBest = bossesBeaten > rushBest; rushBest = Math.max(rushBest, bossesBeaten); }
+    else { newBest = score > best && score > 0; best = Math.max(best, score); }
+    releaseAll();
+  }
+}
+
+// =====================================================================
+// rendering
+// =====================================================================
+function proj(x, z, y=0){
+  const rz = z - p.z;
+  if (rz < 0.15) return null;
+  const s = F / rz;
+  return { x: W/2 + (x - p.x)*s, y: HZ + (CAMH - y)*s, s, rz };
+}
+function emoji(ch, x, y, size, alpha=1){
+  g.globalAlpha = alpha;
+  g.font = `${Math.min(size, H*1.5)|0}px ${EMOJI_FONT}`;
+  g.textAlign = 'center'; g.textBaseline = 'bottom';
+  g.fillText(ch, x, y);
+  g.globalAlpha = 1;
+}
+function fog(rz){ return clamp(1 - (rz - 35)/25, 0, 1); }
+function groundCircle(cx, cz, r){   // projected circle on the floor
+  g.beginPath(); let started = false;
+  for (let i = 0; i <= 40; i++){
+    const a = i/40*Math.PI*2, q = proj(cx + Math.cos(a)*r, cz + Math.sin(a)*r);
+    if (!q){ started = false; continue; }
+    if (!started){ g.moveTo(q.x, q.y); started = true; } else g.lineTo(q.x, q.y);
+  }
+}
+
+function drawWorld(){
+  const sky = g.createLinearGradient(0, 0, 0, HZ);
+  sky.addColorStop(0, theme.sky[0]); sky.addColorStop(1, theme.sky[1]);
+  g.fillStyle = sky; g.fillRect(0, 0, W, HZ);
+  for (let i = 0; i < (theme.day ? 0 : 40); i++){
+    g.fillStyle = `rgba(255,255,255,${0.3 + (i%5)/10})`;
+    g.fillRect((i*7919) % W, (i*4523) % (HZ*0.8), 2, 2);
+  }
+  emoji(theme.moon, W*0.8, H > W ? HZ*0.72 : HZ*0.45, S*0.09);
+  const gr = g.createLinearGradient(0, HZ, 0, H);
+  gr.addColorStop(0, theme.ground[0]); gr.addColorStop(1, theme.ground[1]);
+  g.fillStyle = gr; g.fillRect(0, HZ, W, H - HZ);
+
+  const FAR = 70;
+  for (const sd of [-1, 1]){
+    const wx = sd*ARENA;
+    const a = proj(wx, p.z + 0.3, 0), b = proj(wx, p.z + FAR, 0), b2 = proj(wx, p.z + FAR, 3.2), a2 = proj(wx, p.z + 0.3, 3.2);
+    const wg = g.createLinearGradient(a.x, 0, b.x, 0);
+    wg.addColorStop(0, theme.side[0]); wg.addColorStop(1, theme.side[1]);
+    g.fillStyle = wg;
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(b2.x, b2.y); g.lineTo(a2.x, a2.y); g.closePath(); g.fill();
+    g.strokeStyle = theme.accent; g.lineWidth = 1;
+    for (let z = Math.ceil(p.z/4)*4; z < p.z + FAR; z += 4){
+      const q1 = proj(wx, z, 0), q2 = proj(wx, z, 3.2); if (!q1) continue;
+      g.globalAlpha = fog(q1.rz)*0.5;
+      g.beginPath(); g.moveTo(q1.x, q1.y); g.lineTo(q2.x, q2.y); g.stroke();
+    }
+    g.globalAlpha = 0.8; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(a2.x, a2.y); g.lineTo(b2.x, b2.y); g.stroke();
+    g.globalAlpha = 1;
+  }
+  g.strokeStyle = theme.grid; g.lineWidth = 1;
+  for (let x = -ARENA; x <= ARENA; x += 2){
+    const a = proj(x, p.z + 0.3), b = proj(x, p.z + FAR);
+    g.globalAlpha = 0.35; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
+  for (let z = Math.ceil((p.z + 0.3)/3)*3; z < p.z + FAR; z += 3){
+    const a = proj(-ARENA, z), b = proj(ARENA, z);
+    g.globalAlpha = fog(a.rz)*0.35; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+
+function nadeLanding(n){   // step the same physics forward until it hits the ground or a brick
+  let x = n.x, y = n.y, z = n.z, vy = n.vy; const st = 0.02;
+  for (let i = 0; i < 300; i++){
+    vy -= GRAV*st; y += vy*st; z += n.vz*st;
+    if (y <= 0 || wallAt(x, z, y)) break;
+  }
+  return { x, y: Math.max(0, y), z };
+}
+function landMarker(pt, now){   // pulsing ❌ on the spot
+  const q = proj(pt.x, pt.z, pt.y); if (!q) return;
+  const sz = clamp(0.8*q.s, 22, 64)*(1 + 0.12*Math.sin(now/110));
+  g.fillStyle = '#ff2b2b'; emoji('❌', q.x, q.y + sz*0.5, sz, 0.95);
+}
+function drawDecals(now){
+  // grenade aim: dotted arc + blast radius where it will land
+  if (state === 'play' && curWeapon() === 'grenade'){
+    const path = nadePath(), land = path[path.length - 1];
+    g.fillStyle = '#ffe14d';
+    path.forEach((pt, i) => {
+      if (i % 3) return;
+      const q = proj(pt.x, pt.z, pt.y); if (!q) return;
+      g.globalAlpha = 0.85; g.beginPath(); g.arc(q.x, q.y, clamp(0.05*q.s, 2, 5), 0, 7); g.fill();
+    });
+    g.strokeStyle = '#ff7a00'; g.lineWidth = 2;
+    g.setLineDash([10, 8]); g.lineDashOffset = -now/30;
+    g.globalAlpha = 0.55 + 0.25*Math.sin(now/150);
+    groundCircle(land.x, land.z, BLAST_R); g.stroke();
+    g.fillStyle = 'rgba(255,120,0,0.07)'; g.fill();
+    g.setLineDash([]);
+    groundCircle(land.x, land.z, 0.35); g.stroke();
+    landMarker(land, now);
+  }
+  // 🤖 sniper laser: tracks you, then locks (thicker, flashing) just before the shot
+  for (const e of enemies) if (e.aim > 0){
+    const locked = e.aim <= BOSS_POW.lockTime;
+    const a = proj(e.x, e.z - 1, 2.0), b = proj(e.tx, p.z + 0.6, 1.0);
+    if (a && b){
+      g.strokeStyle = '#ff2b2b'; g.lineWidth = locked ? 4 : 1.5;
+      g.globalAlpha = locked ? (Math.sin(now/35) > 0 ? 1 : 0.4) : 0.55;
+      g.shadowColor = '#ff0000'; g.shadowBlur = 12;
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      g.shadowBlur = 0; g.globalAlpha = 1;
+    }
+  }
+  // grenades already in the air: where each one will come down
+  for (const n of nades){
+    const land = nadeLanding(n);
+    g.strokeStyle = '#ff7a00'; g.lineWidth = 2; g.globalAlpha = 0.6;
+    groundCircle(land.x, land.z, BLAST_R*0.5); g.stroke();
+    landMarker(land, now);
+  }
+  // energy pulse reach
+  if (state === 'play' && curWeapon() === 'pulse'){
+    g.strokeStyle = '#7ff6ff'; g.lineWidth = 2; g.setLineDash([6, 10]); g.lineDashOffset = now/40;
+    g.globalAlpha = 0.45; groundCircle(p.x, p.z, PULSE_R); g.stroke();
+  }
+  g.setLineDash([]);
+  // incoming 👹 mortars: red landing warnings
+  for (const m of mortars){
+    const t = (m.vy + Math.sqrt(m.vy*m.vy + 2*MORTAR_G*Math.max(0, m.y)))/MORTAR_G;
+    const lx = m.x + m.vx*t, lz = m.z + m.vz*t;
+    g.strokeStyle = '#ff2b2b'; g.lineWidth = 2; g.globalAlpha = 0.45 + 0.35*Math.abs(Math.sin(now/90));
+    groundCircle(lx, lz, m.r || MORTAR_R); g.stroke();
+    g.fillStyle = 'rgba(255,0,0,0.08)'; g.fill();
+  }
+  // weapon drop glows
+  for (const d of drops){
+    g.strokeStyle = WEAPONS[d.type].kind === 'pop' ? '#ff3df5' : '#ffe14d'; g.lineWidth = 2; g.globalAlpha = 0.5 + 0.3*Math.sin(now/200);
+    groundCircle(d.x, d.z, 0.7); g.stroke();
+  }
+  // shockwaves
+  for (const q of parts) if (q.ring){
+    const k = 1 - q.t/q.life;
+    g.strokeStyle = q.col || '#ffae00'; g.lineWidth = 6*(1 - k) + 1; g.globalAlpha = 1 - k;
+    groundCircle(q.x, q.z, (q.r || BLAST_R)*k); g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+
+function drawSprites(now){
+  const list = [];
+  for (const e of enemies) list.push({ z: e.z, d: () => drawEnemy(e) });
+  for (const k of pickups) list.push({ z: k.z, d: () => {
+    const q = proj(k.x, k.z, 0.3 + Math.sin(k.t*4)*0.15); if (!q) return;
+    emoji('❤️', q.x, q.y, 0.9*q.s, fog(q.rz)*clamp((q.rz - 0.4)/1.6, 0, 1));
+  }});
+  for (const d of drops) list.push({ z: d.z, d: () => {
+    const q = proj(d.x, d.z, 0.25 + Math.sin(d.t*3)*0.12); if (!q) return;
+    const left = DROP_LIFE - d.t;
+    const blink = left < 3 && Math.sin(d.t*(left < 1.5 ? 30 : 15)) < 0;
+    const a = fog(q.rz)*clamp((q.rz - 0.4)/1.6, 0, 1)*(blink ? 0.25 : 1);
+    g.shadowColor = WEAPONS[d.type].kind === 'pop' ? '#ff3df5' : '#ffe14d'; g.shadowBlur = 20;
+    if (d.type === 'rifle') drawArt(g, RIFLE_ART, q.x, q.y - 0.3*q.s, 1.3*q.s, a);
+    else emoji(WEAPONS[d.type].icon, q.x, q.y, 1.0*q.s, a);
+    g.shadowBlur = 0;
+    g.globalAlpha = a; g.fillStyle = WEAPONS[d.type].kind === 'pop' ? '#ff9bff' : '#ffe14d';
+    g.font = `bold ${clamp(0.28*q.s, 8, 28)|0}px system-ui,sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.fillText(WEAPONS[d.type].name + (d.ammo > 1 ? ' ×' + d.ammo : ''), q.x, q.y - 1.05*q.s);
+    g.fillStyle = left < 3 ? '#ff2b2b' : '#fff';
+    g.fillText('⏱ ' + Math.ceil(left) + (clearT > 0 ? ' ⏸' : ''), q.x, q.y - 1.05*q.s - clamp(0.32*q.s, 9, 32));
+    g.globalAlpha = 1;
+  }});
+  for (const w of walls) list.push({ z: w.z, d: () => drawWall(w) });
+  for (const n of nades) list.push({ z: n.z, d: () => {
+    const sh = proj(n.x, n.z, 0);
+    if (sh){ g.globalAlpha = 0.45; g.fillStyle = '#000'; g.beginPath(); g.ellipse(sh.x, sh.y, 0.25*sh.s, 0.06*sh.s, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+    const q = proj(n.x, n.z, n.y); if (!q) return;
+    g.save(); g.translate(q.x, q.y); g.rotate(n.spin); emoji('💣', 0, 0.25*q.s, 0.5*q.s); g.restore();
+  }});
+  for (const m of mortars) list.push({ z: m.z, d: () => {
+    const sh = proj(m.x, m.z, 0);
+    if (sh){ g.globalAlpha = 0.5; g.fillStyle = '#000'; g.beginPath(); g.ellipse(sh.x, sh.y, 0.3*sh.s, 0.07*sh.s, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+    const q = proj(m.x, m.z, m.y); if (!q) return;
+    g.shadowColor = '#ff3b00'; g.shadowBlur = 25;
+    g.save(); g.translate(q.x, q.y); g.rotate(Math.sin(m.spin)*0.3); emoji(m.emoji || '☄️', 0, 0.35*q.s, 0.7*q.s, fog(q.rz)); g.restore();
+    g.shadowBlur = 0;
+  }});
+  const orb = (o, col, glow) => list.push({ z: o.z, d: () => {
+    const q = proj(o.x, o.z, o.y ?? 1.1); if (!q) return;
+    g.globalAlpha = fog(q.rz);
+    if (o.trail){   // sniper tracer
+      const q2 = proj(o.x - (o.vx || 0)*0.1, o.vz < 0 ? o.z + 5 : Math.max(p.z + 0.3, o.z - 6), o.y ?? 1.1);
+      if (q2){ g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 3; g.beginPath(); g.moveTo(q2.x, q2.y); g.lineTo(q.x, q.y); g.stroke(); }
+    }
+    g.fillStyle = col; g.shadowColor = glow; g.shadowBlur = o.fireball ? 40 : 18;
+    g.beginPath(); g.arc(q.x, q.y, Math.max(2, o.r*q.s), 0, 7); g.fill();
+    if (o.emoji) emoji(o.emoji, q.x, q.y + o.r*q.s*1.1, o.r*q.s*2.2*(1 + 0.08*Math.sin(now/60)));   // 🔥 on the big fireball
+    g.shadowBlur = 0; g.globalAlpha = 1;
+  }});
+  for (const b of bullets) orb(b, b.col, '#ffae00');
+  for (const s of eshots) orb(s, s.col || '#ff3b6b', s.glow || '#ff0040');
+  for (const q0 of parts) if (!q0.ring) list.push({ z: q0.z, d: () => {
+    const q = proj(q0.x, q0.z, q0.y); if (!q) return;
+    const a = clamp(q0.t/q0.life, 0, 1);
+    if (q0.color){
+      g.globalAlpha = a; g.fillStyle = q0.color;
+      g.font = `bold ${Math.min(0.5*q.s, 60)|0}px system-ui,sans-serif,${EMOJI_FONT}`;
+      g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(q0.txt, q.x, q.y); g.globalAlpha = 1;
+    } else emoji(q0.txt, q.x, q.y, (1.6 - a*0.6)*q.s*q0.scale, a);
+  }});
+  if (shieldT > 0) list.push({ z: p.z + SHIELD_DIST, d: () => drawShield(now) });
+  list.sort((a, b) => b.z - a.z).forEach(o => o.d());
+}
+
+function drawShield(now){
+  const z = p.z + SHIELD_DIST;
+  const bl = proj(p.x - SHIELD_HALF, z, 0), tr = proj(p.x + SHIELD_HALF, z, 2.3);
+  const fading = shieldT < 2 && Math.sin(now/70) > 0;
+  const a = (shieldHit > 0 ? 0.32 : 0.14)*(fading ? 0.4 : 1);
+  g.fillStyle = `rgba(127,246,255,${a})`;
+  g.fillRect(bl.x, tr.y, tr.x - bl.x, bl.y - tr.y);
+  // hex-ish grid
+  g.strokeStyle = `rgba(127,246,255,${a*1.6})`; g.lineWidth = 1;
+  const step = (tr.x - bl.x)/8;
+  g.beginPath();
+  for (let i = 0; i <= 8; i++){ g.moveTo(bl.x + i*step, tr.y); g.lineTo(bl.x + i*step + step*0.5, bl.y); }
+  for (let j = 0; j <= 6; j++){ const y = tr.y + (bl.y - tr.y)*j/6; g.moveTo(bl.x, y); g.lineTo(tr.x, y); }
+  g.stroke();
+  g.strokeStyle = `rgba(127,246,255,${Math.min(1, a*4)})`; g.lineWidth = 4;
+  g.strokeRect(bl.x, tr.y, tr.x - bl.x, bl.y - tr.y);
+}
+
+function drawWall(w){
+  const near = p.z + 0.2, zf = Math.max(w.z - w.d, near), zb = w.z + w.d;
+  if (zb <= near) return;
+  const a = fog(zf - p.z); if (a <= 0) return;
+  const rise = w.rise === undefined ? 1 : 1 - Math.pow(1 - w.rise, 3);
+  const bw = brickW(w), rh = WALL_H/WALL_ROWS*rise, front = w.z - w.d >= near;
+  const poly = (pts, fill) => {
+    g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); g.closePath();
+    g.fillStyle = fill; g.fill(); g.stroke();
+  };
+  g.globalAlpha = a; g.strokeStyle = theme.accent; g.lineWidth = 1.5;
+  // painter's order: columns farthest from you sideways first, bottom row before top
+  const cols = [...Array(w.cols).keys()].sort((i, j) =>
+    Math.abs(w.x - w.w + (j + 0.5)*bw - p.x) - Math.abs(w.x - w.w + (i + 0.5)*bw - p.x));
+  for (const c of cols) for (let r = 0; r < WALL_ROWS; r++){
+    const b = w.bricks[r][c]; if (!b) continue;
+    const x0 = w.x - w.w + c*bw, x1 = x0 + bw, y0 = r*rh, y1 = y0 + rh;
+    if (p.x < x0 && !(c > 0 && w.bricks[r][c - 1]))            // exposed left side
+      poly([proj(x0, zf, y0), proj(x0, zb, y0), proj(x0, zb, y1), proj(x0, zf, y1)], theme.cover[2]);
+    if (p.x > x1 && !(c < w.cols - 1 && w.bricks[r][c + 1]))  // exposed right side
+      poly([proj(x1, zf, y0), proj(x1, zb, y0), proj(x1, zb, y1), proj(x1, zf, y1)], theme.cover[2]);
+    if (r === WALL_ROWS - 1 || !w.bricks[r + 1][c])            // exposed top
+      poly([proj(x0, zf, y1), proj(x1, zf, y1), proj(x1, zb, y1), proj(x0, zb, y1)], theme.cover[1]);
+    if (front){
+      const bl = proj(x0, zf, y0), tr = proj(x1, zf, y1), fw = tr.x - bl.x, fh = bl.y - tr.y;
+      g.fillStyle = theme.cover[0]; g.fillRect(bl.x, tr.y, fw, fh);
+      g.font = `${Math.max(4, Math.min(fw, fh)*0.95)|0}px ${EMOJI_FONT}`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.globalAlpha = a*(0.5 + 0.45*b.hp/BRICK_HP);              // cracked bricks look dimmer
+      g.fillText('🧱', bl.x + fw/2, tr.y + fh/2);
+      if (b.hit > 0){ g.globalAlpha = a*0.5; g.fillStyle = '#fff'; g.fillRect(bl.x, tr.y, fw, fh); }
+      g.globalAlpha = a; g.strokeRect(bl.x, tr.y, fw, fh);
+    }
+  }
+  g.globalAlpha = 1;
+}
+
+function drawEnemy(e){
+  const q = proj(e.x, e.z, 0); if (!q) return;
+  const a = fog(q.rz)*(e.ai === 'ghost' ? (e.phasing ? 0.45 : 0.85) : 1), size = (e.size || 1.6)*q.s;
+  const lift = e.fly ? (CAMH - (CAMH - e.fly))*q.s + Math.sin(timeAlive*3)*0.1*q.s : 0;   // 🚁 hovers
+  g.globalAlpha = a*0.5; g.fillStyle = '#000';
+  g.beginPath(); g.ellipse(q.x, q.y, size*0.35, size*0.08, 0, 0, 7); g.fill();
+  const hop = Math.abs(Math.sin(e.wob*2))*0.15*q.s;
+  const charging = (e.boss && (e.windup > 0 || e.charging > 0 || e.aim > 0 || e.breath > 0 || e.fbWind > 0
+                                || ((e.power === 'summon' || e.power === 'split') && e.fireT < 0.5) || (e.stompT < 0.4 && q.rz < BOSS.stompR + 1.5)))
+                || (e.ai === 'standard' && e.fireT < 0.4 && q.rz > 4 && q.rz < 38)
+                || (e.ai === 'mortar' && ((e.mode === 'peek' && !e.fired) || (!e.home && e.fireT < 0.5)));
+  if (e.hit > 0){ g.shadowColor = '#fff'; g.shadowBlur = 30; }
+  else if (charging){ g.shadowColor = '#ff0040'; g.shadowBlur = 35; }
+  emoji(e.e, q.x, q.y - hop - lift, size, a);
+  g.shadowBlur = 0;
+  if (e.boss){ emoji('👑', q.x, q.y - size*0.95 - hop - lift, size*0.3, a); return; }   // boss bar lives in the HUD
+  if (e.max > 1 || e.hp < e.max){
+    const bw = size*0.6, bh = Math.max(3, size*0.05), bx = q.x - bw/2, by = q.y - size*1.1 - hop;
+    g.globalAlpha = a; g.fillStyle = '#300'; g.fillRect(bx, by, bw, bh);
+    g.fillStyle = '#ff3b3b'; g.fillRect(bx, by, bw*clamp(e.hp/e.max, 0, 1), bh); g.globalAlpha = 1;
+  }
+}
+
+// how each weapon sits in the hand. faces = which way the art points natively.
+// yaw = how far the barrel swings into the screen (CSS rotateY), roll = tilt upward, muzzle = barrel tip in the art's own box (0–1)
+const HAND_CFG = {
+  pistol: { faces: 'left',  size: 0.5,  yaw: 65, roll: 4,  muzzle: [0.06, 0.34] },
+  rifle:  { faces: 'right', size: 0.17, yaw: 68, roll: 4,  muzzle: [1.0, 0.45], art: () => RIFLE_ART,  em: 3.4 },
+  sniper: { faces: 'right', size: 0.15, yaw: 70, roll: 3,  muzzle: [1.0, 0.45], art: () => SNIPER_ART, em: 4.4 },
+  spread: { faces: 'up',    size: 0.40, pitch: 58, roll: 12, muzzle: [0.5, 0.05] },
+  other:  { faces: 'none',  size: 0.22, roll: 6, muzzle: [0.5, 0.2] },
+};
+let handW = null;
+function drawGun(now){
+  const w = curWeapon(), kind = WEAPONS[w].kind, cfg = HAND_CFG[w] || HAND_CFG.other;
+  const hands = [$('handL'), $('handR')];
+  if (handW !== w || handW === null){   // rebuild the art when the weapon changes
+    handW = w;
+    for (const h of hands){
+      const g0 = h.querySelector('.gun');
+      g0.innerHTML = cfg.art ? artSVG(cfg.art()).replace('width="48" height="20"', `style="width:${cfg.em}em;height:auto"`) : WEAPONS[w].icon;
+      h.querySelector('.fx').textContent = w === 'spread' ? '🎆' : '💥';
+      h.querySelector('.fx').style.left = cfg.muzzle[0]*100 + '%';
+      h.querySelector('.fx').style.top  = cfg.muzzle[1]*100 + '%';
+      h.querySelector('.steam').style.left = cfg.muzzle[0]*100 + '%';
+      h.querySelector('.steam').style.top  = '-20%';
+    }
+  }
+  const px = S*cfg.size;
+  const bobX = Math.sin(bob)*10, bobY = Math.abs(Math.cos(bob))*9;
+  const edge = Math.min(W*0.09, S*0.16);
+  hands.forEach((h, i) => {
+    const side = i ? 1 : -1;                     // -1 left hand, +1 right hand
+    const both = w === 'sniper';                 // snipers fire as a pair
+    const kick = side === hand || both ? recoil : 0;     // the gun that just fired kicks
+    const cx = (side < 0 ? edge : W - edge) + bobX*0.6 - tilt*W*0.5;
+    const cy = VH - S*0.05 + (side < 0 ? bobY : 9 - bobY) + kick*S*0.03;
+    // left hand points its barrel to the right (toward the middle); right hand is the mirror image
+    const flip = cfg.faces === 'left' ? side : cfg.faces === 'right' ? -side : 1;   // left-facing art is mirrored for the left hand
+    const yaw  = cfg.yaw ? -side*cfg.yaw : 0;                    // rotateY: barrel end recedes into the screen
+    const roll = side*(cfg.roll + kick*10) + tilt*57;           // tip the barrel up a little; kick on recoil
+    const pitch = cfg.pitch ? cfg.pitch - kick*12 : 0;           // tridents lean their prongs down range
+    h.style.fontSize = px + 'px';
+    h.style.transform = `translate(${cx}px,${cy}px) rotateZ(${roll}deg) rotateY(${yaw}deg) rotateX(${pitch}deg) scaleX(${flip}) translate(-50%,-50%)`;
+    const throwing = w === 'grenade' && cd > 0.45 && side === -hand;   // that hand just threw
+    h.style.opacity = throwing ? 0 : 1;
+    const fired = flash > 0 && (side === -hand || both) && kind === 'gun' && !['grenade', 'pulse'].includes(w);
+    h.querySelector('.fx').style.opacity = fired ? 1 : 0;
+    h.querySelector('.steam').style.opacity = gaugeOf(w) && gaugeOf(w).over ? 0.85 : 0;
+  });
+  $('hands').style.perspective = (S*1.2) + 'px';
+  $('hands').style.perspectiveOrigin = `50% ${CY}px`;          // barrels converge on the crosshair
+  const fxList = activeFx(), pulse = 9 + 4*Math.sin(now/180);
+  $('hands').style.filter = fxList.length ? fxList.map(k => `drop-shadow(0 0 ${pulse}px ${FX_COLOR[k]})`).join(' ') : 'none';
+  // crosshair
+  const cx = W/2, cy = CY;
+  g.strokeStyle = fxList.length ? rgba(FX_COLOR[fxList[0]], 0.95) : 'rgba(0,255,200,0.8)'; g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(cx - 14, cy); g.lineTo(cx - 5, cy); g.moveTo(cx + 5, cy); g.lineTo(cx + 14, cy);
+  g.moveTo(cx, cy - 14); g.lineTo(cx, cy - 5); g.moveTo(cx, cy + 5); g.lineTo(cx, cy + 14);
+  g.stroke();
+}
+
+function text(t, x, y, size, color='#fff', align='center'){
+  g.font = `bold ${size}px "Courier New",monospace,${EMOJI_FONT}`;
+  const maxW = align === 'center' ? W*0.94 : W - x - 8, tw = g.measureText(t).width;
+  if (tw > maxW) g.font = `bold ${size*maxW/tw}px "Courier New",monospace,${EMOJI_FONT}`;
+  g.textAlign = align; g.textBaseline = 'middle';
+  g.fillStyle = '#000'; g.fillText(t, x + 3, y + 3);
+  g.fillStyle = color; g.fillText(t, x, y);
+}
+
+function drawHUD(){
+  const s = Math.max(14, Math.min(S*0.035, W*0.045));
+  const portrait = H > W;
+  text('❤️ ' + Math.ceil(p.hp), 20, s, s, p.hp > p.maxHp ? '#ff9bff' : p.hp > 30 ? '#ff6b8a' : '#ff2b2b', 'left');
+  const bw = s*6;
+  g.fillStyle = '#300'; g.fillRect(20, s*1.8, bw, s*0.4);
+  g.fillStyle = '#ff3b5c'; g.fillRect(20, s*1.8, bw*Math.min(1, p.hp/p.maxHp), s*0.4);
+  if (p.hp > p.maxHp){ g.fillStyle = '#ff6bff'; g.fillRect(20 + bw, s*1.8, bw*(p.hp - p.maxHp)/p.maxHp, s*0.4); }   // overheal
+  const stats = '🪙 ' + wallet + (mode === 'rush' ? '   ' + crownTxt(bossesBeaten) + (rushLoop() ? '   🔁' + (rushLoop() + 1) : '') : '   🌊 ' + wave + '   👾 ' + (enemies.length + toSpawn));
+  if (portrait) text(stats, 20, s*3.1, s*0.8, '#ffe14d', 'left');
+  else text(stats, W/2, s, s*0.85, '#ffe14d');
+  // active effects + combo, stacked under the stats
+  let row = portrait ? s*4.4 : s*3.1;
+  const fx = [];
+  if (shieldT > 0) fx.push('🛡️' + Math.ceil(shieldT));
+  if (p.hp > p.maxHp) fx.push('💖');
+  if (buffs.power > 0) fx.push('💪' + Math.ceil(buffs.power));
+  if (buffs.chill > 0) fx.push('🧊' + Math.ceil(buffs.chill));
+  if (fx.length){ text(fx.join('  '), 20, row, s*0.8, '#7ff6ff', 'left'); row += s*1.3; }
+  const gearTxt = Object.keys(GEAR).filter(k => gear[k]).map(k => GEAR[k].icon + '●'.repeat(gear[k])).join('  ');
+  if (gearTxt){ text(gearTxt, 20, row, s*0.75, '#9dff3d', 'left'); row += s*1.3; }
+  const comboLeft = COMBO_WINDOW - (timeAlive - lastKill);
+  if (combo > 1 && comboLeft > 0){
+    const mult = Math.min(COMBO_MAX, 1 + (combo - 1)*0.5);
+    text('🔥 ×' + mult + ' COMBO', 20, row, s*0.85, '#ff3df5', 'left');
+    g.fillStyle = 'rgba(255,61,245,0.35)'; g.fillRect(20, row + s*0.6, s*6, s*0.22);
+    g.fillStyle = '#ff3df5'; g.fillRect(20, row + s*0.6, s*6*comboLeft/COMBO_WINDOW, s*0.22);
+  }
+  const bosses = enemies.filter(e => e.boss && !e.dead), boss = bosses[0];
+  if (boss){
+    const by = portrait ? s*6.6 : s*2.4, bw2 = W*0.8, bx = W*0.1;
+    // a split kraken shows all its pieces as one bar
+    const frac = boss.power === 'split' ? bosses.reduce((t, b) => t + Math.max(0, b.hp), 0)/boss.rootMax : boss.hp/boss.max;
+    const sig = (BOSS_LIST.find(b => b.e === boss.e) || {}).sig;
+    text(boss.e + ' ' + boss.name + (bosses.length > 1 ? ' ×' + bosses.length : '') + (sig ? ' · ' + sig : ''), W/2, by, s*0.8, '#ff6b6b');
+    g.fillStyle = '#300'; g.fillRect(bx, by + s*0.7, bw2, s*0.55);
+    g.fillStyle = bosses.some(b => b.hit > 0) ? '#fff' : '#ff2b2b'; g.fillRect(bx, by + s*0.7, bw2*clamp(frac, 0, 1), s*0.55);
+    g.strokeStyle = '#ff6b6b'; g.lineWidth = 2; g.strokeRect(bx, by + s*0.7, bw2, s*0.55);
+  }
+  const msgY = boss ? VH*0.32 : VH*0.2;   // below the boss bar when a boss is up
+  if (msgT > 0) text(msg, W/2, msgY, Math.min(S*0.09, W*0.11), `rgba(255,61,245,${clamp(msgT, 0, 1)})`);
+  if (clearT > 0 && msgT <= 0.2){   // SHOP INCOMING! banner pops in, pulses, counts down
+    const age = SHOP_DELAY - 1.5 - clearT, pop = Math.min(1, Math.max(0, age)/0.25);
+    const size = Math.min(S*0.08, W*0.1)*(0.6 + 0.4*pop)*(1 + 0.05*Math.sin(age*14));
+    text('🛒 SHOP INCOMING!', W/2, VH*0.5, size, '#ffe14d');
+    text('opening in ' + Math.ceil(clearT), W/2, VH*0.5 + size*1.1, Math.max(12, size*0.4), '#7ff6ff');
+  }
+  if (lossT > 0){   // a beaten boss's parting words
+    const qs = Math.max(18, Math.min(W*0.065, H*0.038));
+    g.save(); g.globalAlpha = Math.min(1, lossT/0.5, (LOSS_TIME - lossT)/0.3);
+    g.font = `italic bold ${qs|0}px Georgia,"Times New Roman",serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    wrapLines(lossTxt, W*0.84).forEach((l, i) => {
+      const y = VH*0.4 + i*qs*1.3;
+      g.fillStyle = '#000'; g.fillText(l, W/2 + 2, y + 2); g.fillStyle = '#fff'; g.fillText(l, W/2, y);
+    });
+    g.restore();
+  }
+  if (toastT > 0) text(toastTxt, W/2, VH*0.3, Math.max(13, Math.min(S*0.04, W*0.045)), `rgba(255,255,255,${clamp(toastT*2, 0, 1)})`);
+  if (hurt > 0){ g.fillStyle = `rgba(255,0,0,${Math.min(0.6, hurt)})`; g.fillRect(0, 0, W, H); }
+  if (themeFlash > 0){ g.fillStyle = `rgba(255,255,255,${themeFlash*0.8})`; g.fillRect(0, 0, W, H); }
+  const v = g.createRadialGradient(W/2, CY, S*0.3, W/2, CY, Math.max(H, S)*0.9);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  activeFx().forEach((k, i) => {   // a coloured glow creeping in from the screen edges for each active Pop
+    const tg = g.createRadialGradient(W/2, CY, S*(0.42 + i*0.06), W/2, CY, Math.max(H, S)*0.85);
+    tg.addColorStop(0, rgba(FX_COLOR[k], 0)); tg.addColorStop(1, rgba(FX_COLOR[k], 0.38 + 0.08*Math.sin(performance.now()/200)));
+    g.fillStyle = tg; g.fillRect(0, 0, W, H);
+  });
+}
+
+function drawScreen(title, lines){
+  g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(0, 0, W, H);
+  text(title, W/2, H*0.22, Math.min(W*0.08, H*0.12), '#ff3df5');
+  lines.forEach((l, i) => text(l, W/2, H*0.38 + i*H*0.07, Math.min(Math.max(13, H*0.03), W*0.034), i === lines.length - 1 ? '#ffe14d' : '#fff'));
+}
+
+const fmtTime = t => Math.floor(t/60) + ':' + String(Math.floor(t)%60).padStart(2, '0');
+function wrapLines(t, maxW){   // greedy word wrap with the current g.font
+  const out = []; let line = '';
+  for (const w of t.split(' ')){
+    const tryL = line ? line + ' ' + w : w;
+    if (line && g.measureText(tryL).width > maxW){ out.push(line); line = w; } else line = tryL;
+  }
+  if (line) out.push(line);
+  return out;
+}
+function drawIntro(now){   // ⚠️ BOSS INCOMING: big emoji, name, domain and the boss's entrance line
+  const b = intro, age = INTRO_TIME - introT, acc = theme.accent;
+  const fade = Math.min(1, age/0.3)*Math.min(1, introT/0.35);
+  g.save(); g.globalAlpha = fade;
+  const vg = g.createRadialGradient(W/2, H*0.42, H*0.05, W/2, H*0.45, H*0.9);
+  vg.addColorStop(0, 'rgba(40,0,0,0.78)'); vg.addColorStop(1, 'rgba(0,0,0,0.95)');
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  // scrolling hazard stripes, top and bottom
+  const sh = Math.max(14, H*0.022), off = (now/30) % (sh*2);
+  for (const y of [H*0.1, H*0.87]){
+    g.save(); g.beginPath(); g.rect(0, y, W, sh); g.clip();
+    g.fillStyle = '#ffd400'; g.fillRect(0, y, W, sh); g.fillStyle = '#111';
+    for (let x = -sh*2 + off; x < W + sh*2; x += sh*2){
+      g.beginPath(); g.moveTo(x, y + sh); g.lineTo(x + sh, y); g.lineTo(x + sh*2, y); g.lineTo(x + sh, y + sh); g.fill();
+    }
+    g.restore();
+  }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const serif = s => `900 ${s|0}px Georgia,"Times New Roman",serif,${EMOJI_FONT}`;
+  const t1 = '⚠️ BOSS INCOMING ⚠️';
+  let ts = Math.min(W*0.1, H*0.06); g.font = serif(ts);
+  ts *= Math.min(1, W*0.92/g.measureText(t1).width); g.font = serif(ts);
+  g.globalAlpha = fade*(0.55 + 0.45*Math.abs(Math.sin(age*5)));
+  g.shadowColor = '#ff2b2b'; g.shadowBlur = 20; g.fillStyle = '#ff4d4d'; g.fillText(t1, W/2, H*0.19);
+  g.globalAlpha = fade; g.shadowBlur = 0;
+  const sub = mode === 'rush' ? (rushLoop() ? '🔁 LOOP ' + (rushLoop() + 1) + ' · ' : '') + '👑 BOSS ' + (bossesBeaten % BOSS_LIST.length + 1) + ' / ' + BOSS_LIST.length : 'WAVE ' + wave;
+  text(sub, W/2, H*0.19 + ts*1.1, Math.max(13, ts*0.45), '#ffe14d');
+  const ns = Math.min(W*0.085, H*0.048);
+  text(b.name, W/2, H*0.4, ns*1.2, acc === '#ffffff' ? '#cfe6ff' : acc);
+  text(theme.moon + ' ' + theme.name, W/2, H*0.4 + ns*1.35, Math.max(13, ns*0.55), '#fff');
+  if (atkMul() > 1) text('⚡ attacks +' + Math.round((atkMul() - 1)*100) + '% faster', W/2, H*0.4 + ns*2.4, Math.max(13, ns*0.5), '#ff8080');
+  // the entrance line, typed out
+  if (age > 0.5){
+    const qs = Math.max(18, Math.min(W*0.07, H*0.04));
+    g.font = `italic bold ${qs|0}px Georgia,"Times New Roman",serif`;
+    const full = '“' + b.quip + '”';
+    let left = Math.floor((age - 0.5)*40);
+    wrapLines(full, W*0.84).forEach((l, i) => {
+      const shown = l.slice(0, Math.max(0, left)); left -= l.length + 1;
+      const y = H*0.6 + i*qs*1.3;
+      g.fillStyle = '#000'; g.fillText(shown, W/2 + 2, y + 2);
+      g.fillStyle = '#fff'; g.fillText(shown, W/2, y);
+    });
+  }
+  if (age > INTRO_SKIP) text('tap to fight', W/2, H*0.84, Math.max(12, H*0.02), `rgba(255,255,255,${0.5 + 0.3*Math.sin(age*4)})`);
+  g.restore();
+}
+function drawWin(now){   // 👑 BOSS RUSH CLEARED
+  const fade = Math.min(1, deadT/1.2);
+  const vg = g.createRadialGradient(W/2, H*0.4, H*0.05, W/2, H/2, H);
+  vg.addColorStop(0, `rgba(90,70,0,${0.6*fade})`); vg.addColorStop(1, `rgba(10,6,0,${0.93*fade})`);
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  if (deadT > 0.3){
+    const k = Math.min(1, (deadT - 0.3)/0.8);
+    g.save(); g.globalAlpha = k;
+    const t1 = '👑 BOSS RUSH 👑', t2 = 'CLEARED!';
+    let size = Math.min(W*0.11, H*0.08);
+    g.font = `900 ${size|0}px Georgia,"Times New Roman",serif,${EMOJI_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const fit = Math.min(1, W*0.92/g.measureText(t1).width);
+    g.font = `900 ${size*fit|0}px Georgia,"Times New Roman",serif,${EMOJI_FONT}`;
+    g.shadowColor = '#ffd34d'; g.shadowBlur = 25 + 12*Math.sin(now/300); g.fillStyle = '#ffe14d';
+    g.fillText(t1, W/2, H*0.22);
+    g.font = `900 ${size*1.25|0}px Georgia,"Times New Roman",serif`; g.fillText(t2, W/2, H*0.22 + size*1.4);
+    g.restore();
+    if (Math.random() < 0.3) addPart(p.x + rand(-6, 6), p.z + rand(6, 16), rand(1, 4), ['✨','🎉','👑','🪙'][Math.floor(Math.random()*4)], null, 1.2, 0.8);
+  }
+  if (deadT > 1.0){
+    const a = Math.min(1, (deadT - 1.0)/0.5), fs = Math.min(Math.max(13, H*0.034), W*0.034);
+    const acc = shotsFired ? Math.round(100*shotsHit/shotsFired) : 0;
+    const lines = [
+      ['⏱ ' + fmtTime(timeAlive) + (newBest ? '   🏆 NEW RECORD!' : '   ·   🏆 record ' + fmtTime(rushBest)), newBest ? '#ffe14d' : '#fff'],
+      ['👑 all ' + BOSS_LIST.length + ' bosses: ' + BOSS_LIST.map(b => b.e).join(''), '#fff'],
+      ['🪙 ' + score + ' earned   ·   ❤️ ' + Math.ceil(p.hp) + ' left', '#fff'],
+      ['🎯 accuracy ' + acc + '%', '#fff'],
+    ];
+    g.globalAlpha = a;
+    lines.forEach(([l, col], i) => text(l, W/2, H*0.46 + i*fs*1.75, fs, col));
+    g.globalAlpha = 1;
+  }
+  if (deadT > RETRY_DELAY && Math.sin(now/250) > -0.3)
+    text(isTouch ? '— TAP for the menu —' : '— CLICK or press ENTER for the menu —', W/2, H*0.9, Math.min(Math.max(14, H*0.038), W*0.038), '#ffe14d');
+}
+function drawDeath(now){
+  const fade = Math.min(1, deadT/1.2);
+  const vg = g.createRadialGradient(W/2, H/2, H*0.1, W/2, H/2, H);
+  vg.addColorStop(0, `rgba(60,0,0,${0.55*fade})`); vg.addColorStop(1, `rgba(10,0,0,${0.92*fade})`);
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  if (deadT > 0.35){
+    const k = Math.min(1, (deadT - 0.35)/0.9), size = Math.min(W*0.12, H*0.17)*(0.92 + 0.08*k);
+    g.save(); g.globalAlpha = k;
+    const msgTxt = "🍞You're Toast!🍞";
+    g.font = `900 ${size|0}px Georgia,"Times New Roman",serif,${EMOJI_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const fit = Math.min(1, W*0.92/g.measureText(msgTxt).width);
+    if (fit < 1) g.font = `900 ${size*fit|0}px Georgia,"Times New Roman",serif,${EMOJI_FONT}`;
+    g.shadowColor = '#ff0000'; g.shadowBlur = 25 + 15*Math.sin(now/300);
+    g.fillStyle = '#b3001b';
+    g.fillText(msgTxt, W/2, H*0.27);
+    g.restore();
+  }
+  if (deadT > 1.0){
+    const a = Math.min(1, (deadT - 1.0)/0.5), fs = Math.min(Math.max(13, H*0.034), W*0.034);
+    const t = Math.floor(timeAlive), acc = shotsFired ? Math.round(100*shotsHit/shotsFired) : 0;
+    const lines = [
+      ['☠️ killed by ' + killer, '#ff8080'],
+      mode === 'rush' ? [crownTxt(bossesBeaten) + (newBest ? '   🏆 NEW BEST!' : '   ·   🏆 best ' + crownTxt(rushBest)), '#ffe14d']
+                      : ['🪙 ' + score + ' earned' + (newBest ? '   🏆 NEW BEST!' : '   ·   🏆 best ' + best), newBest ? '#ffe14d' : '#fff'],
+      [(mode === 'rush' ? '🪙 ' + score + ' earned' : '🌊 wave ' + wave) + '   ·   ⏱ ' + Math.floor(t/60) + ':' + String(t%60).padStart(2, '0'), '#fff'],
+      ['👾 kills ' + kills + '   ·   🎯 accuracy ' + acc + '%', '#fff'],
+      [mode === 'rush' ? '🔁 loop ' + (rushLoop() + 1) + ' · boss ' + (bossesBeaten % BOSS_LIST.length + 1) + '/' + BOSS_LIST.length + ' · ' + bossesBeaten + ' bosses beaten' : '👑 bosses beaten ' + bossesBeaten, '#fff'],
+      ['🔥 best combo ×' + Math.min(COMBO_MAX, 1 + (Math.max(1, bestCombo) - 1)*0.5) + ' (' + bestCombo + ' kills)', '#fff'],
+    ];
+    g.globalAlpha = a;
+    lines.forEach(([l, col], i) => text(l, W/2, H*0.44 + i*fs*1.75, fs, col));
+    g.globalAlpha = 1;
+  }
+  if (deadT > RETRY_DELAY && Math.sin(now/250) > -0.3)
+    text(isTouch ? '— TAP to try again —' : '— CLICK or press ENTER to try again —', W/2, H*0.9, Math.min(Math.max(14, H*0.038), W*0.038), '#ffe14d');
+  if (deadT > 1.0) text('v' + VERSION, W/2, H*0.96, 11, 'rgba(255,255,255,0.4)');
+}
+
+function updateDOM(now){
+  const cg = gaugeOf(curWeapon()), overheated = !!(cg && cg.over);   // the bar shows the weapon in your hands
+  $('heatFill').style.width = ((cg ? cg.h : 0)*100) + '%';
+  document.body.classList.toggle('hot', overheated);
+  wpnEl.classList.toggle('swapnow', state === 'play' && overheated && otherHeatReady());
+  document.body.classList.toggle('special', !usesHeat(curWeapon()) || buffs.chill > 0);
+  document.body.classList.toggle('dead', state === 'over' || state === 'won');
+  document.body.classList.toggle('paused', state === 'play' && paused);
+  document.body.classList.toggle('menu', state === 'title' && !document.body.classList.contains('panel'));
+  if (document.body.classList.contains('titlestate') !== (state === 'title')){
+    document.body.classList.toggle('titlestate', state === 'title'); resize();
+  }
+  if (state === 'title'){
+    const bt = [best ? '🏆 best ' + best + ' 🪙' : '', rushBest ? '👑 rush ' + crownTxt(rushBest) : ''].filter(Boolean).join('   ');
+    if ($('mBest').textContent !== bt) $('mBest').textContent = bt;
+  }
+  const popMode = WEAPONS[curWeapon()].kind === 'pop';
+  if (document.body.classList.contains('popmode') !== popMode){
+    document.body.classList.toggle('popmode', popMode);
+    fingers.clear(); refreshTouch();   // a finger still on POP! mustn't turn into a held AUTO press
+  }
+  if (popMode && $('popIcon').textContent !== WEAPONS[curWeapon()].icon){
+    $('popIcon').textContent = WEAPONS[curWeapon()].icon;
+    const hx = FX_COLOR[curWeapon()];
+    $('popBtn').style.setProperty('--pc', [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16)).join(','));
+  }
+  document.body.classList.toggle('playing', state === 'play' && !shopOpen && introT <= 0);
+  document.body.classList.toggle('intro', state === 'play' && introT > 0);
+  const hIcon = buffs.chill > 0 ? '🧊' : overheated ? '♨️' : '🌡️';
+  if ($('heatLbl').textContent !== hIcon) $('heatLbl').textContent = hIcon;
+  const w = curWeapon();
+  if ($('wpnIcon').dataset.w !== w){ $('wpnIcon').innerHTML = iconHTML(w); $('wpnIcon').dataset.w = w; }
+  // ammo + what a tap swaps to: holding a special → 🔄🔫 (back to pistol, special kept); holding the pistol → 🔄 + your special
+  $('wpnCount').textContent = w !== 'pistol' ? '×' + special.ammo : '∞';          // ammo, beside the icon
+  $('wpnAmmo').textContent  = w !== 'pistol' ? '⇄ 🔫'                              // tap: back to pistol, special kept
+                            : special ? '⇄ ' + iconTxt(special.type) + ' ' + special.ammo : '';
+  wpnEl.classList.toggle('locked', shieldT > 0);
+  const u = upg[w];
+  // upgrade levels of the weapon in hand, shown above the button
+  const pips = n => '●'.repeat(n);   // one pip per level owned
+  const lvlHTML = u && (u.cd || u.pwr) ? [u.cd ? '⏩' + pips(u.cd) : '', u.pwr ? '💥' + pips(u.pwr) : ''].filter(Boolean).join('&nbsp;&nbsp;') : '';
+  if ($('wpnLvl').innerHTML !== lvlHTML) $('wpnLvl').innerHTML = lvlHTML;
+  const near = state === 'play' && nearestDrop();
+  wpnEl.classList.toggle('near', !!near);
+  if (near) $('wpnHint').textContent = (isTouch ? 'HOLD' : 'E') + ' to grab ' + iconTxt(near.type);
+  if (wpnPress.id !== null){
+    const k = Math.min(1, (now - wpnPress.t0)/HOLD_MS);
+    wpnRing.style.background = `conic-gradient(#ffe14d ${k*360}deg, transparent 0)`;
+    if (k >= 1 && !wpnPress.done){ wpnPress.done = true; tryPickup(); }
+  }
+}
+
+// =====================================================================
+// loop
+// =====================================================================
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now - last)/1000); last = now;
+  update(dt);
+  if (shopOpen) tickShop(dt);
+  if (state === 'title'){ p.z = now/400; p.x = Math.sin(now/2000)*3; }
+
+  g.save();
+  if (shake > 0 && !shopOpen) g.translate(rand(-shake, shake), rand(-shake, shake));
+  const bobX = Math.sin(bob)*S*0.008*moveAmt;
+  const bobY = Math.abs(Math.cos(bob))*S*0.016*moveAmt + lean*S*0.02;
+  g.translate(W/2 + bobX, CY + bobY);
+  g.rotate(tilt);
+  const zoom = 1 + Math.abs(tilt)*1.4 + moveAmt*0.02 + Math.abs(lean)*0.03;
+  g.scale(zoom, zoom);
+  g.translate(-W/2, -CY);
+  drawWorld(); drawDecals(now); drawSprites(now);
+  g.restore();
+
+  if (state === 'play' && !shopOpen){ if (introT > 0) drawIntro(now); else { drawGun(now); drawHUD(); } }
+  if (state === 'over') drawDeath(now);
+  if (state === 'won') drawWin(now);
+  updateDOM(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
