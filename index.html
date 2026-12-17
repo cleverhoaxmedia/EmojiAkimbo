@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <!--
-  EMOJI AKIMBO · v06.02.00
+  EMOJI AKIMBO · v07.02.00
   Version scheme AA.BB.CC: AA = new features · BB = tweaks to existing features · CC = bug fixes
   (keep in step with the VERSION constant in the script below)
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="06.02.00">
+<meta name="version" content="07.02.00">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <!-- Add to Home Screen: opens full-screen like an app, with its own icon -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -143,6 +143,48 @@
   #keysHelp b{display:inline-block;min-width:16px;padding:0 5px;margin-right:4px;border:1px solid rgba(255,255,255,.45);
     border-radius:5px;background:rgba(0,0,0,.45);color:#fff;text-align:center;font:bold 11px "Courier New",monospace}
   .kbm.playing #keysHelp{display:block}
+  /* 🎓 tutorial goal panel */
+  #tutBox{display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 78px);z-index:12;
+    width:min(92vw,440px);box-sizing:border-box;padding:10px 14px 12px;border-radius:14px;color:#fff;
+    background:rgba(10,0,25,.78);border:2px solid #7ff6ff;box-shadow:0 0 18px rgba(127,246,255,.35);font-family:system-ui,sans-serif}
+  .tutorial #tutBox{display:block} .shopping #tutBox,.paused #tutBox{display:none}
+  #tutBox.done{border-color:#9dff3d;background:rgba(8,40,6,.85);box-shadow:0 0 22px rgba(157,255,61,.6)}
+  #tutDone{display:none;font:900 11px system-ui,sans-serif;color:#0b2500;background:#9dff3d;border-radius:6px;padding:3px 7px;letter-spacing:1px}
+  #tutBox.done #tutDone{display:inline-block}
+  #tutBox.done{cursor:pointer}
+  #tutNext{display:none;margin-top:8px;text-align:center;font:900 13px "Courier New",monospace;color:#9dff3d;letter-spacing:1px;animation:blink 1s steps(2) infinite}
+  #tutBox.done #tutNext{display:block}
+  .hlWpn{color:#4db8ff} .hlPop{color:#d17bff}
+  /* 🎓 pointer at the control you need */
+  #tutArrow{display:none;position:fixed;z-index:12;font-size:44px;line-height:1;pointer-events:none;
+    filter:drop-shadow(0 0 8px rgba(127,246,255,.9)) drop-shadow(0 2px 2px #000)}
+  #tutArrow.down{animation:arDown .6s ease-in-out infinite alternate}
+  #tutArrow.right{animation:arRight .6s ease-in-out infinite alternate}
+  #tutArrow.left{animation:arLeft .6s ease-in-out infinite alternate}
+  @keyframes arDown{to{translate:0 10px}} @keyframes arRight{to{translate:10px 0}} @keyframes arLeft{to{translate:-10px 0}}
+  #keysHelp div.hl{color:#7ff6ff} #keysHelp div.hl b{border-color:#7ff6ff;box-shadow:0 0 8px rgba(127,246,255,.8)}
+  /* 🎓 shop coach: dim everything except one spotlight, with a text card */
+  #coachSpot{display:none;position:fixed;z-index:35;border-radius:14px;pointer-events:none;
+    box-shadow:0 0 0 3px #7ff6ff,0 0 24px 4px rgba(127,246,255,.7),0 0 0 200vmax rgba(0,0,0,.72);transition:all .25s}
+  #coachCard{display:none;position:fixed;z-index:36;left:50%;transform:translateX(-50%);width:min(88vw,420px);box-sizing:border-box;
+    padding:14px 16px;border-radius:16px;background:#12002a;border:2px solid #7ff6ff;color:#fff;text-align:center;
+    font:bold 15px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px #000}
+  #coachCard h3{margin:0 0 6px;font:900 18px "Courier New",monospace;color:#7ff6ff}
+  #coachCard em{font-style:normal;color:#ffe14d}
+  #coachNext{display:inline-block;margin-top:10px;padding:9px 22px;border-radius:12px;border:2px solid #9dff3d;color:#9dff3d;
+    background:rgba(157,255,61,.12);font:900 15px "Courier New",monospace;cursor:pointer;touch-action:none}
+  #coachNext.press{background:rgba(157,255,61,.35)}
+  .coach #coachSpot,.coach #coachCard{display:block}
+  #tutHead{display:flex;align-items:center;gap:8px}
+  #tutStep{font:bold 11px "Courier New",monospace;opacity:.7}
+  #tutTitle{font:900 16px "Courier New",monospace;color:#7ff6ff;flex:1}
+  #tutBox.done #tutTitle{color:#9dff3d}
+  #tutSkip{font:bold 12px system-ui,sans-serif;padding:5px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.5);
+    background:rgba(255,255,255,.08);cursor:pointer;touch-action:none}
+  #tutSkip.press{background:rgba(255,255,255,.3)}
+  #tutGoal{font:bold 14px/1.35 system-ui,sans-serif;margin:6px 0 8px}
+  #tutMeter{height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
+  #tutFill{height:100%;width:0;background:linear-gradient(90deg,#7ff6ff,#9dff3d);transition:width .15s}
   .titlestate #touch,.titlestate #wpn,.titlestate #wpnHint,.titlestate #wpnLvl{visibility:hidden}   /* stays in layout so VH is measured correctly */
   .intro #touch,.intro #wpn,.intro #wpnHint,.intro #wpnLvl,.intro #hands{visibility:hidden}     /* ⚠️ BOSS INCOMING card */
   .mBest{font:bold 14px "Courier New",monospace;color:#ffe14d;min-height:18px}
@@ -226,7 +268,7 @@
   .card.poor{opacity:.35}
   .card.flash{background:rgba(255,225,77,.4)}
   #shopMsg{min-height:18px;text-align:center;font-size:13px;margin:8px 0 2px;color:#7ff6ff}
-  #shopGo{display:block;width:100%;margin-top:6px;padding:14px;border-radius:16px;border:2px solid #ff3df5;
+  #shopGo{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:14px;border-radius:16px;border:2px solid #ff3df5;
     background:rgba(255,61,245,.3);color:#fff;font:900 20px "Courier New",monospace;letter-spacing:1px}
 </style>
 </head>
@@ -247,12 +289,21 @@
 <div id="wpn"><div id="wpnRing"></div><div id="wpnTop"><span id="wpnIcon">🔫</span><small id="wpnCount">∞</small></div><small id="wpnAmmo"></small></div>
 <div id="wpnHint">HOLD to grab</div>
 <div id="wpnLvl"></div>
+<div id="tutBox">
+  <div id="tutHead"><span id="tutStep">1 / 7</span><span id="tutTitle"></span><span id="tutDone">✅ DONE</span><span id="tutSkip">SKIP ⏭</span></div>
+  <div id="tutGoal"></div>
+  <div id="tutMeter"><div id="tutFill"></div></div>
+  <div id="tutNext"></div>
+</div>
+<div id="tutArrow">👇</div>
+<div id="coachSpot"></div>
+<div id="coachCard"><h3 id="coachTitle"></h3><div id="coachText"></div><div id="coachNext">GOT IT ▶</div></div>
 <div id="keysHelp">
-  <div><b>W</b><b>A</b><b>S</b><b>D</b> move</div>
-  <div><b>ENTER</b> fire</div>
-  <div><b>SHIFT</b> hold: auto fire</div>
-  <div><b>Q</b> swap weapon</div>
-  <div><b>E</b> grab weapon</div>
+  <div id="khMove"><b>W</b><b>A</b><b>S</b><b>D</b> move</div>
+  <div id="khFire"><b>ENTER</b> fire</div>
+  <div id="khAuto"><b>SHIFT</b> hold: auto fire</div>
+  <div id="khSwap"><b>Q</b> swap weapon</div>
+  <div id="khGrab"><b>E</b> grab weapon</div>
   <div><b>ESC</b> pause</div>
 </div>
 <div id="menu">
@@ -291,7 +342,7 @@
 const c = document.getElementById('c'), g = c.getContext('2d');
 const $ = id => document.getElementById(id);
 // VERSION  AA.BB.CC — AA = new features · BB = tweaks to existing features · CC = bug fixes
-const VERSION = '06.02.00';   // also update the header comment and <meta name="version"> at the top
+const VERSION = '07.02.00';   // also update the header comment and <meta name="version"> at the top
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 // Layout: VH = top edge of the on-screen controls (the usable view ends there),
 // CY = crosshair height (centred between the top of the screen and VH in portrait),
@@ -362,7 +413,7 @@ const UPG_WEAPONS = Object.keys(UPG_BASE);                      // shop closes i
 const WEAPON_DROP = { '👹': 0.30, default: 0.10 };
 const HOLD_MS = 450;
 const PLAYER_HIT_W = 0.2;                 // half-width of your body for incoming shots (+ half the shot's size)                       // hold the weapon button this long to grab
-const DROP_LIFE = 10;                      // seconds a weapon stays on the ground
+const DROP_LIFE = 10, TUT_DROP_LIFE = 99;                      // seconds a weapon stays on the ground
 const RETRY_DELAY = 1.6;                   // death screen ignores input this long
 
 // spacing: every enemy gets its own approach lane (converging on you only up close),
@@ -482,7 +533,7 @@ function resetWorld(){
 resetWorld();
 function canStart(){ return state === 'title' || (state === 'over' && deadT > RETRY_DELAY); }
 function start(m = mode){
-  resetWorld(); mode = m; state = 'play';
+  tut = null; resetWorld(); mode = m; state = 'play';
   if (mode !== 'rush'){ nextWave(); return; }
   wallet = RUSH_START_COINS;                                  // 👑 a head start before the first boss
   const k = Math.random() < 0.5 ? 'cd' : 'pwr'; upg.pistol[k]++;
@@ -544,11 +595,12 @@ addEventListener('keydown', e => {
   if (introT > 0 && !paused){ if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && INTRO_TIME - introT > INTRO_SKIP) endIntro(); return; }
   if (e.code === 'Escape' && document.body.classList.contains('panel')){ closePanel(); return; }
   if ((e.code === 'Enter' || e.code === 'Space') && state === 'won' && deadT > RETRY_DELAY){ toMenu(); return; }
-  if ((e.code === 'Enter' || e.code === 'Space') && canStart() && !document.body.classList.contains('panel')) start(state === 'title' ? 'normal' : mode);
+  if ((e.code === 'Enter' || e.code === 'Space') && canStart() && !document.body.classList.contains('panel')){ if (state === 'title') startTutorial(); else start(mode); return; }
   if (state === 'play' && !e.repeat && (e.code === 'KeyP' || e.code === 'Escape')) setPaused(!paused);
   if (state === 'play' && !paused && !e.repeat){
     if (e.code === 'KeyQ') toggleWeapon();
     if (e.code === 'KeyE') tryPickup();
+    if (e.code === 'Space') tutAdvance();   // 🎓 next tutorial screen
     if (e.code === 'Enter' || e.code === 'NumpadEnter') tapQueued = true;   // ⌨️ Enter = tap fire, Shift = auto
   }
   if (['Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault();
@@ -618,6 +670,7 @@ function inPauseZone(x, y){   // the middle of the view, clear of the HUD — an
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') setPaused(true); });
 
 function pointerDown(e){
+  if (e.target.closest && e.target.closest('#tutBox')) return;   // 🎓 panel (SKIP) handles its own taps
   if (shopOpen) return;                                         // shop cards handle their own taps
   if (state === 'title') return;                                // menu buttons handle the title screen
   if (state === 'won'){ if (deadT > RETRY_DELAY) toMenu(); return; }
@@ -747,7 +800,11 @@ function pediaHTML(){
   return h;
 }
 $('mVer').textContent = 'v' + VERSION;
-menuButton('mPlay', () => { if (state === 'title') start('normal'); });
+menuButton('mPlay', () => { if (state === 'title') startTutorial(); });   // 🎓 every game from the menu starts with training (skippable)
+menuButton('tutSkip', () => { if (tut) endTutorial(true); });
+$('tutBox').addEventListener('pointerup', e => { if (!e.target.closest('#tutSkip')) tutAdvance(); });
+$('tutNext').textContent = isTouch ? '▶ TAP TO CONTINUE ▶' : '▶ CLICK or press SPACE ▶';
+menuButton('coachNext', () => { if (tut && shopOpen && COACH[tut.coach]?.btn) tut.coach++; });
 menuButton('mRush', () => { if (state === 'title') start('rush'); });
 menuButton('pResume', () => setPaused(false));
 menuButton('pQuit', quitToMenu);
@@ -756,10 +813,165 @@ function quitToMenu(){
   if (mode !== 'rush') best = Math.max(best, score); else rushBest = Math.max(rushBest, bossesBeaten);
   toMenu();
 }
-function toMenu(){ resetWorld(); state = 'title'; releaseAll(); }
+function toMenu(){ tut = null; resetWorld(); state = 'title'; releaseAll(); }
 menuButton('mRules', () => openPanel('📜 RULES', rulesHTML()));
 menuButton('mPedia', () => openPanel('📖 MONSTERPEDIA', pediaHTML()));
 menuButton('pClose', closePanel);
+
+// =====================================================================
+// 🎓 tutorial: 7 short "screens", each with one goal that fills a meter
+// =====================================================================
+let tut = null;   // { i: step index, prog: 0..1, ph: sub-phase, n: counter, doneT (1 = done, waiting for a tap), lastX, lastZ } while training
+const TUT_MOVE = 14, TUT_BRICKS = 4, TUT_SWAPS = 4, TUT_COINS = 300;
+const K = (touch, keys) => isTouch ? touch : keys;   // touch wording vs keyboard wording
+const TUT_STEPS = [
+  { id: 'move',  title: '🕹️ MOVE',          goal: () => K('Drag the joystick to move in any direction.', 'Use W A S D to move in any direction.') },
+  { id: 'fire',  title: '🔥 FIRE & HEAT',   goal: () => [
+      K('Tap the 💥 TAP button over and over until your guns overheat.', 'Press ENTER over and over until your guns overheat.'),
+      'Overheated! Wait for the 🌡️ meter to cool down.',
+      K('Now HOLD the 🔥 AUTO button until they overheat again.', 'Now HOLD SHIFT until they overheat again.'),
+      'Wait for them to cool. Overheating locks that gun for a moment!'][Math.min(3, tut.ph)] },
+  { id: 'brick', title: '🧱 COVER',         goal: () => 'Cover blocks shots both ways. Shoot out ' + TUT_BRICKS + ' bricks — move side to side to hit new ones. A gap in the top row lets you fire through!' },
+  { id: 'grab',  title: '✋ GRAB A WEAPON', goal: () => K('A rifle! Walk up to it and HOLD the weapon button to grab it.', 'A rifle! Walk up to it and press E to grab it.') + ' (Dropped weapons normally vanish in 10 s.)' },
+  { id: 'swap',  title: '⇄ SWAP',           goal: () => K('TAP the weapon button to switch between the rifle and your pistols.', 'Press Q to switch between the rifle and your pistols.') + ' Pistols never run out of ammo.' },
+  { id: 'shop',  title: '🛒 THE SHOP',      goal: () => 'Buy a Pistol Pop.' },
+  { id: 'pop',   title: '💖 PISTOL POP',    goal: () => K('Your fire buttons became POP! — tap it to use your Pop.', 'Press ENTER to use your Pop.') + ' Pops are one-use boosts.' },
+];
+const tutStep = () => TUT_STEPS[tut.i];
+function startTutorial(){
+  resetWorld(); mode = 'normal'; state = 'play';
+  tut = { i: 0, prog: 0, ph: 0, n: 0, doneT: 0, lastX: p.x, lastZ: p.z };
+  tutEnter();
+}
+function endTutorial(skipped){   // straight into a real run
+  tut = null; start('normal');
+  if (!skipped){ msg = '🎓 TRAINING COMPLETE!'; msgT = 2.2; toast('Here they come…'); }
+}
+function tutEnter(){   // set up the current screen
+  tut.prog = 0; tut.ph = 0; tut.n = 0; tut.doneT = 0; tut.lastX = p.x; tut.lastZ = p.z;
+  const id = tutStep().id;
+  if (id === 'brick'){
+    walls = walls.filter(w => w.z - p.z > 14 || w.z < p.z);   // a fresh wall right in front of you
+    walls.push(makeWall(p.x, p.z + 8, 1.4));
+  }
+  if (id === 'grab') tutDropRifle();
+  if (id === 'shop'){
+    wallet = Math.max(wallet, TUT_COINS);
+    openShop();
+    offers = ['overheal', 'power', 'chill'].map(id => ({ kind: 'item', id, sold: false }));   // three Pops, pick one
+    buildShopCards(); renderShop();
+    shopNote('🎁 +' + TUT_COINS + ' 🪙 to spend!'); tut.coach = 0;
+  }
+}
+function tutDropRifle(){ drops.push({ type: 'rifle', ammo: WEAPONS.rifle.ammo, x: clamp(p.x + 1.5, -ARENA + 1, ARENA - 1), z: p.z + 4, t: 0 }); }
+function tutEvent(ev){   // hooks from the game: 'brick', 'swap', 'grab', 'buy', 'pop'
+  if (!tut || tut.doneT) return;
+  const id = tutStep().id;
+  if (id === 'brick' && ev === 'brick') tut.prog = Math.min(1, ++tut.n/TUT_BRICKS);
+  if (id === 'swap'  && ev === 'swap')  tut.prog = Math.min(1, ++tut.n/TUT_SWAPS);
+  if (id === 'grab'  && ev === 'grab'  && special && special.type === 'rifle') tut.prog = 1;
+  if (id === 'pop'   && ev === 'pop')   tut.prog = 1;
+  if (id === 'shop'  && ev === 'buy'){
+    tut.prog = 1;
+    if (tut.coach < 2) tut.coach = 2;
+  }
+}
+function tutTick(dt){   // runs in update() instead of waves/spawning
+  const id = tutStep().id;
+  if (id === 'move'){
+    tut.n += Math.hypot(p.x - tut.lastX, p.z - tut.lastZ);
+    tut.prog = Math.min(1, tut.n/TUT_MOVE);
+  }
+  tut.lastX = p.x; tut.lastZ = p.z;
+  if (id === 'fire' && !tut.doneT){
+    const gg = gauges.pistol;
+    if (tut.ph === 0 || tut.ph === 2){
+      if (gg.over){
+        const want = tut.ph === 0;   // phase 0 wants TAP, phase 2 wants AUTO
+        if (lastShotTap === want) tut.ph++;
+        else toast(want ? K('use 💥 TAP this time', 'use ENTER this time') : K('use 🔥 AUTO this time', 'hold SHIFT this time'));
+      }
+    } else if (!gg.over && gg.h <= 0.02) tut.ph++;
+    const f = tut.ph >= 4 ? 0 : (tut.ph % 2 === 0 ? gg.h : 1 - gg.h);
+    tut.prog = Math.min(1, (tut.ph + clamp(f, 0, 0.99))/4);
+    if (tut.ph >= 4) tut.prog = 1;
+  }
+  if (id === 'brick' && !walls.some(w => !w.gone && w.z > p.z + 2 && w.z < p.z + 25)) walls.push(makeWall(p.x, p.z + 9, 1.4));
+  if (id === 'grab' && !tut.doneT && !(special && special.type === 'rifle') && !drops.some(d => d.type === 'rifle')) tutDropRifle();
+  if (id === 'swap' && !special){ special = { type: 'rifle', ammo: WEAPONS.rifle.ammo }; }   // ran it dry? have another
+  if (id === 'pop' && !tut.doneT && !(special && WEAPONS[special.type].kind === 'pop') && tut.prog < 1){ special = { type: 'overheal', ammo: 1 }; active = 'special'; }
+  if (tut.prog >= 1 && !tut.doneT && !shopOpen){ tut.doneT = 1; addPart(p.x, p.z + 7, 1.8, '✅', null, 1, 1); }   // waits for a tap on the window
+}
+function tutAdvance(){   // tap the finished window → next screen
+  if (!tut || !tut.doneT || shopOpen || paused || state !== 'play') return;
+  if (tut.i + 1 >= TUT_STEPS.length){ endTutorial(false); return; }
+  tut.i++; tutEnter();
+}
+// colour-code the two key ideas: weapons in blue, Pops in purple
+const tutHL = t => t.replace(/\b(Pistol Pops?|POP!|Pops?)(?![\w])/g, '<span class="hlPop">$1</span>')
+                    .replace(/\b([Ww]eapons?)\b/g, '<span class="hlWpn">$1</span>');
+// where the arrow points: [touch control, keyboard legend row] — null = no arrow
+function tutTarget(){
+  if (!tut || tut.doneT || paused) return null;
+  const id = tutStep().id;
+  if (id === 'move') return K('joy', 'khMove');
+  if (id === 'fire') return [K('tap', 'khFire'), 'heat', K('auto', 'khAuto'), 'heat'][tut.ph] || null;
+  if (id === 'grab') return nearestDrop() ? K('wpn', 'khGrab') : null;
+  if (id === 'swap') return K('wpn', 'khSwap');
+  if (id === 'pop')  return K('popBtn', 'khFire');
+  return null;
+}
+function placeArrow(){
+  const a = $('tutArrow'), tid = shopOpen ? null : tutTarget(), el = tid && $(tid);
+  for (const r of document.querySelectorAll('#keysHelp div')) r.classList.toggle('hl', r.id === tid);
+  const r = el && el.getBoundingClientRect();
+  if (!r || !r.width){ a.style.display = 'none'; return; }
+  // legend rows (left edge) → arrow on their right pointing left · joystick → arrow above · right-side controls → arrow on their left
+  const dir = tid.startsWith('kh') ? 'left' : r.left + r.width/2 < W/2 ? 'down' : 'right';
+  a.className = dir; a.textContent = { down: '👇', right: '👉', left: '👈' }[dir]; a.style.display = 'block';
+  if (dir === 'down'){ a.style.left = (r.left + r.width/2 - 22) + 'px'; a.style.top = (r.top - 56) + 'px'; }
+  if (dir === 'right'){ a.style.left = (r.left - 58) + 'px'; a.style.top = (r.top + r.height/2 - 22) + 'px'; }
+  if (dir === 'left'){ a.style.left = (r.right + 10) + 'px'; a.style.top = (r.top + r.height/2 - 22) + 'px'; }
+}
+// shop coaching: 0 = the slot · 1 = buy a Pop · 2 = the others locked · 3 = continue
+const COACH = [
+  { el: 'shopSlot', title: '🎒 YOUR SPECIAL SLOT', btn: true,
+    text: 'Besides your pistols you carry <em>ONE</em> special item: a weapon <em>or</em> a Pistol Pop. Buying a new one replaces it — so your rifle would go.' },
+  { el: 'shopGrid', title: '🛒 BUY A POP', btn: false,
+    text: K('Tap', 'Click') + ' a Pistol Pop to buy it. You can buy only <em>ONE weapon or Pop per shop visit</em> — choose wisely!' },
+  { el: 'shopGrid', title: '🔒 ONE PER VISIT', btn: true,
+    text: 'See? The other Pops are now locked. Health, gear and upgrades have no limit — only weapons and Pops do.' },
+  { el: 'shopGo', title: '▶ ALL DONE', btn: false,
+    text: K('Tap', 'Click') + ' <em>▶ CONTINUE</em> to leave the shop. In a real run, the shop also closes on its own after 30 seconds.' },
+];
+function placeCoach(){
+  const on = !!tut && shopOpen && tut.coach != null && tut.coach < COACH.length;
+  document.body.classList.toggle('coach', on);
+  if (!on) return;
+  const c = COACH[tut.coach], r = $(c.el).getBoundingClientRect(), pad = 6, spot = $('coachSpot'), card = $('coachCard');
+  Object.assign(spot.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad*2) + 'px', height: (r.height + pad*2) + 'px' });
+  if (card.dataset.k !== String(tut.coach)){
+    card.dataset.k = tut.coach;
+    $('coachTitle').textContent = c.title; $('coachText').innerHTML = tutHL(c.text);
+    $('coachNext').style.display = c.btn ? 'inline-block' : 'none';
+  }
+  const ch = card.offsetHeight;   // card goes on whichever side of the spotlight has room
+  if (r.bottom + pad + 14 + ch < H){ card.style.top = (r.bottom + pad + 14) + 'px'; card.style.bottom = ''; }
+  else if (r.top - pad - 14 - ch > 0){ card.style.top = ''; card.style.bottom = (H - r.top + pad + 14) + 'px'; }
+  else { card.style.top = ''; card.style.bottom = '16px'; }
+  card.style.pointerEvents = c.btn ? 'auto' : 'none';   // without a button the card lets taps reach the shop
+}
+function renderTut(){   // the goal panel
+  const on = !!tut && state === 'play' && !shopOpen;
+  document.body.classList.toggle('tutorial', !!tut && state === 'play');
+  placeArrow(); placeCoach();
+  if (!on) return;
+  $('tutStep').textContent = (tut.i + 1) + ' / ' + TUT_STEPS.length;
+  $('tutTitle').textContent = tutStep().title;
+  const gt = tutHL(tutStep().goal()); if ($('tutGoal').dataset.t !== gt){ $('tutGoal').dataset.t = gt; $('tutGoal').innerHTML = gt; }
+  $('tutFill').style.width = (tut.prog*100) + '%';
+  $('tutBox').classList.toggle('done', !!tut.doneT);
+}
 
 // =====================================================================
 // shop
@@ -786,9 +998,12 @@ function openShop(){
 }
 function closeShop(timedOut){
   if (!shopOpen) return;
+  if (tut && tut.prog < 1){ shopNote('👉 Buy one of the Pistol Pops first!'); return; }
+  if (tut) tut.coach = null;
   shopOpen = false;
   if (timedOut) toast('⏱ SHOP CLOSED');
   document.body.classList.remove('shopping');
+  if (tut) return;   // 🎓 training carries on
   nextWave();
   if (pendingDomain){ pendingDomain = false; setTheme(bossesBeaten); toast('WAVE ' + wave); }
 }
@@ -845,7 +1060,7 @@ function renderShop(){
   $('shopSlot').innerHTML = special
     ? 'special slot: <b>' + (special.type === 'rifle' ? 'AR ' : '') + wName(special.type) + ' ×' + special.ammo + '</b> · ' + (pickedSpecial ? 'picked this visit 🔒' : 'buying a different weapon/Pistol Pop replaces it')
     : 'special slot: <b>empty</b>';
-  $('shopGo').textContent = mode === 'rush' ? '▶ NEXT BOSS ' + (bossesBeaten % BOSS_LIST.length + 1) + '/' + BOSS_LIST.length : '▶ START WAVE ' + (wave + 1);
+  $('shopGo').textContent = tut ? '▶ CONTINUE' : mode === 'rush' ? '▶ NEXT BOSS ' + (bossesBeaten % BOSS_LIST.length + 1) + '/' + BOSS_LIST.length : '▶ START WAVE ' + (wave + 1);
   [...$('shopGrid').children].forEach((d, i) => {
     const o = offers[i], pr = offerPrice(o);
     d.querySelector('.pr').textContent = o.sold ? '' : '🪙 ' + pr;
@@ -860,7 +1075,7 @@ function renderShop(){
   });
 }
 function tickShop(dt){   // runs from the frame loop: the shop clock keeps going while the game is frozen
-  shopT -= dt;
+  if (!tut) shopT -= dt;   // 🎓 no rush in training
   const left = Math.max(0, shopT);
   $('shopTimeTxt').textContent = '⏱ ' + Math.ceil(left) + 's';
   $('shopTimeFill').style.width = (left/SHOP_TIME*100) + '%';
@@ -898,6 +1113,7 @@ function buyOffer(i){
     pickedSpecial = true;
   }
   renderShop();
+  if (isSpecialOffer(o)) tutEvent('buy');
 }
 $('shopGo').addEventListener('pointerup', () => { if (shopOpen) closeShop(); });
 
@@ -935,7 +1151,7 @@ function damageBrick(w, r, c, dmg){
   const k = brickCenter(w, r, c);
   for (let rr = r; rr < WALL_ROWS; rr++){        // knock out this brick — and anything resting on it
     if (rr > r && !w.bricks[rr][c]) break;
-    w.bricks[rr][c] = null;
+    w.bricks[rr][c] = null; tutEvent('brick');
     addPart(k.x, w.z - w.d, (rr + 0.5)*WALL_H/WALL_ROWS, '🧱', null, rand(0.4, 0.7), 0.3);
   }
   addPart(k.x, w.z - w.d, k.y, '💨', null, 0.4, 0.6);
@@ -1064,7 +1280,7 @@ function toggleWeapon(){
   if (shieldT > 0){ toast('🛡️ SHIELD UP — PISTOL ONLY'); return; }
   if (!special){ toast(nearestDrop() ? (isTouch ? 'HOLD' : 'press E') + ' to grab it' : 'NO SPECIAL WEAPON'); return; }
   active = active === 'pistol' ? 'special' : 'pistol';
-  toast(wName(curWeapon()));
+  toast(wName(curWeapon())); tutEvent('swap');
 }
 function nearestDrop(){
   let bestD = null, bd = 1.9;
@@ -1081,7 +1297,7 @@ function tryPickup(){
     special = { type: d.type, ammo: d.ammo };
   }
   if (shieldT <= 0) active = 'special';
-  toast('+ ' + wName(d.type));
+  toast('+ ' + wName(d.type)); tutEvent('grab');
 }
 function useUp(){   // one unit of the special item spent
   special.ammo--;
@@ -1108,7 +1324,9 @@ function addHeat(amount){
     addPart(p.x, p.z + 2, 1.3, other ? 'OVERHEAT! ⇄ SWAP' : 'OVERHEAT!', '#ff2b2b', 0.9);
   }
 }
+let lastShotTap = false;
 function fireWeapon(isTap){
+  lastShotTap = !!isTap;
   if (shieldT > 0) active = 'pistol';
   const w = curWeapon(), mul = dmgMul()*pwrMul(w), fast = cdMul(w), n0 = bullets.length;
   if (w === 'pistol' || w === 'rifle'){
@@ -1180,6 +1398,7 @@ function energyPulse(mul){
   for (const m of mortars) if (Math.hypot(m.x - p.x, m.z - p.z) < PULSE_R){ m.dead = true; addPart(m.x, m.z, m.y, '✨', null, 0.3, 0.8); }
 }
 function usePop(w){
+  tutEvent('pop');
   if (w === 'overheal'){
     p.hp = Math.min(overhealMax(), p.hp + OVERHEAL_AMT);
     addPart(p.x, p.z + 2, 1.6, '+' + OVERHEAL_AMT + ' 💖', '#ff6bff', 0.9);
@@ -1583,7 +1802,8 @@ function update(dt){
   if (overheated) tapQueued = false;
 
   // --- spawning / waves / shop
-  if (clearT > 0){
+  if (tut) tutTick(dt);
+  else if (clearT > 0){
     clearT -= dt;
     if (clearT <= 0){ clearT = 0; openShop(); return; }
   } else if (toSpawn > 0){
@@ -1760,7 +1980,7 @@ function update(dt){
       addPart(p.x, p.z + 2, 1.6, '+' + d.ammo + ' ' + iconTxt(d.type), '#ffe14d', 0.8);
     }
   }
-  drops = drops.filter(d => !d.gone && d.t < DROP_LIFE && d.z - p.z > -4);
+  drops = drops.filter(d => !d.gone && d.t < (tut ? TUT_DROP_LIFE : DROP_LIFE) && d.z - p.z > -4);
 
   // --- particles
   for (const q of parts){ q.t -= dt; if (!q.ring) q.y += dt*0.8; }
@@ -1932,7 +2152,7 @@ function drawSprites(now){
   }});
   for (const d of drops) list.push({ z: d.z, d: () => {
     const q = proj(d.x, d.z, 0.25 + Math.sin(d.t*3)*0.12); if (!q) return;
-    const left = DROP_LIFE - d.t;
+    const left = (tut ? TUT_DROP_LIFE : DROP_LIFE) - d.t;
     const blink = left < 3 && Math.sin(d.t*(left < 1.5 ? 30 : 15)) < 0;
     const a = fog(q.rz)*clamp((q.rz - 0.4)/1.6, 0, 1)*(blink ? 0.25 : 1);
     g.shadowColor = WEAPONS[d.type].kind === 'pop' ? '#ff3df5' : '#ffe14d'; g.shadowBlur = 20;
@@ -2144,7 +2364,7 @@ function drawHUD(){
   g.fillStyle = '#300'; g.fillRect(20, s*1.8, bw, s*0.4);
   g.fillStyle = '#ff3b5c'; g.fillRect(20, s*1.8, bw*Math.min(1, p.hp/p.maxHp), s*0.4);
   if (p.hp > p.maxHp){ g.fillStyle = '#ff6bff'; g.fillRect(20 + bw, s*1.8, bw*(p.hp - p.maxHp)/p.maxHp, s*0.4); }   // overheal
-  const stats = '🪙 ' + wallet + (mode === 'rush' ? '   ' + crownTxt(bossesBeaten) + (rushLoop() ? '   🔁' + (rushLoop() + 1) : '') : '   🌊 ' + wave + '   👾 ' + (enemies.length + toSpawn));
+  const stats = '🪙 ' + wallet + (tut ? '   🎓 TRAINING' : mode === 'rush' ? '   ' + crownTxt(bossesBeaten) + (rushLoop() ? '   🔁' + (rushLoop() + 1) : '') : '   🌊 ' + wave + '   👾 ' + (enemies.length + toSpawn));
   if (portrait) text(stats, 20, s*3.1, s*0.8, '#ffe14d', 'left');
   else text(stats, W/2, s, s*0.85, '#ffe14d');
   // active effects + combo, stacked under the stats
@@ -2343,6 +2563,7 @@ function drawDeath(now){
 }
 
 function updateDOM(now){
+  renderTut();
   const cg = gaugeOf(curWeapon()), overheated = !!(cg && cg.over);   // the bar shows the weapon in your hands
   $('heatFill').style.width = ((cg ? cg.h : 0)*100) + '%';
   document.body.classList.toggle('hot', overheated);
